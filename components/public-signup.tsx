@@ -4,6 +4,7 @@ import { hasRepairDiscount } from "@/lib/clauses";
 import { useRef, useState, type ReactNode } from "react";
 import { NotIncluded } from "@/components/ui";
 import { EmbeddedCheckout } from "@/components/embedded-checkout";
+import { PracticeCheckout } from "@/components/practice-checkout";
 import { JOIN_BTN, PlanTierCard } from "@/components/plan-tier-card";
 import { StickyJoin } from "@/components/sticky-join";
 import { BillingChoice } from "@/components/billing-choice";
@@ -161,19 +162,14 @@ export function PublicSignup({
 
   if (practiceDone && selected) {
     return (
-      <div className="rounded-xl border border-warn bg-warn-tint p-4 text-sm text-ink">
-        <p className="font-semibold">
-          <span className="text-warn">PRACTICE</span> · This is where {firstName.trim() || "your customer"} sets up
-          their Direct Debit
-        </p>
-        <p className="mt-1.5 text-muted">
-          In a real sign-up they enter their bank details with Stripe, nothing is taken for 14 days, and their
-          plan document arrives by email. Nothing was saved here and no payment was set up.
-        </p>
-        <button onClick={() => setPracticeDone(false)} className="mt-3 text-sm text-ink underline">
-          Back to the plans
-        </button>
-      </div>
+      <PracticeCheckout
+        planName={selected.name}
+        priceLabel={priceLine(selected.priceMonthlyPence, billingInterval, vatRegistered)}
+        amountLabel={pounds(chargePence(selected.priceMonthlyPence, billingInterval))}
+        engineerName={engineerName}
+        customerName={firstName}
+        onExit={() => setPracticeDone(false)}
+      />
     );
   }
 
