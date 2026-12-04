@@ -10,6 +10,7 @@ import { RingMarkProgress } from "@/components/ring-mark";
 import { StripeBadge } from "@/components/stripe-badge";
 import { askForRatingSoon } from "@/lib/rating-prompt";
 import { MEMBER_PACK } from "@/lib/member-pack";
+import { Columns } from "@/components/columns";
 
 // Matt's Getting Started layout (Review 4, 28 Oct). GO LIVE: the three steps
 // needed to take customers, counted by the ring. GROW: any time, optional.
@@ -244,7 +245,7 @@ export default function Onboarding() {
     return (
       <View className="flex-1 bg-bg">
         <SafeAreaView edges={["top"]} className="flex-1">
-          <ScrollView contentContainerClassName="gap-3 px-4 pb-10 pt-8">
+          <ScrollView contentContainerClassName="gap-3 px-4 pb-10 pt-8 w-full max-w-content self-center md:pt-8">
             <View className="items-center">
               <View className="items-center justify-center" style={{ width: 130, height: 130 }}>
                 <RingMarkProgress size={130} progress={1} />
@@ -288,7 +289,7 @@ export default function Onboarding() {
   return (
     <View className="flex-1 bg-bg">
       <SafeAreaView edges={["top"]} className="flex-1">
-        <ScrollView contentContainerClassName="gap-3 px-4 pb-10 pt-3">
+        <ScrollView contentContainerClassName="gap-3 px-4 pb-10 pt-3 w-full max-w-content self-center md:max-w-wide md:pt-8">
           {/* One way out only, at the bottom (Matt, 16 Nov: two on one screen). */}
           <View className="flex-row items-center justify-between gap-3">
             <View className="flex-1">
@@ -311,7 +312,12 @@ export default function Onboarding() {
           </View>
           <Text className="text-[15px] text-muted">Three steps and you can take customers. About 5 minutes.</Text>
 
-          <View className="mt-2 flex-row items-center justify-between">
+          {/* iPad: Go live on the left, Grow on the right. */}
+          <Columns
+            gap={12}
+            left={
+              <>
+          <View className="mt-2 flex-row items-center justify-between md:mt-0">
             <Text className="text-[13px] font-bold uppercase tracking-[0.12em] text-flame">Go live</Text>
             <Text className="text-[13px] text-muted">Needed to take customers</Text>
           </View>
@@ -324,7 +330,11 @@ export default function Onboarding() {
           </Button>
           <Text className="-mt-1 text-center text-[13px] text-muted">You can finish these any time from Home.</Text>
 
-          <View className="mt-3 flex-row items-center justify-between">
+              </>
+            }
+            right={
+              <>
+          <View className="mt-3 flex-row items-center justify-between md:mt-0">
             <Text className="text-[13px] font-bold uppercase tracking-[0.12em] text-flame">Grow</Text>
             <Text className="text-[13px] text-muted">Any time · optional</Text>
           </View>
@@ -332,6 +342,9 @@ export default function Onboarding() {
             <GrowRow key={s.key} step={s} />
           ))}
           <MemberPackCard />
+              </>
+            }
+          />
           <Footer />
         </ScrollView>
       </SafeAreaView>

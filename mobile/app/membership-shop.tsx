@@ -19,7 +19,7 @@ export default function MembershipShop() {
       <SafeAreaView edges={["top"]} className="bg-iron">
         <AppHeader title="Membership Shop" />
       </SafeAreaView>
-      <ScrollView className="flex-1" contentContainerClassName="gap-3.5 px-4 pb-8 pt-4">
+      <ScrollView className="flex-1" contentContainerClassName="gap-3.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:pt-8">
         <Card variant="hero" className="items-center py-6">
           <Text className="text-center font-semibold text-base text-white">
             {verified

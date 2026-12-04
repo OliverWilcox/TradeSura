@@ -151,7 +151,7 @@ export default function ImportContacts() {
     return (
       <View className="flex-1 bg-panel">
         {header("Bring in your customers")}
-        <ScrollView contentContainerClassName="gap-4 p-4 pb-10">
+        <ScrollView contentContainerClassName="gap-4 p-4 pb-10 w-full max-w-content self-center md:pt-8">
           <ScreenTitle
             title="Bring in your customers"
             intro="Add the people you already look after, so you can offer them a plan."
@@ -213,7 +213,7 @@ export default function ImportContacts() {
     return (
       <View className="flex-1 bg-panel">
         {header("Your contacts")}
-        <ScrollView contentContainerClassName="gap-4 p-4 pb-10">
+        <ScrollView contentContainerClassName="gap-4 p-4 pb-10 w-full max-w-content self-center md:pt-8">
           <View className="h-14 w-14 items-center justify-center rounded-full bg-warn-tint">
             <Icon name="person" size={26} color="#F2B84B" />
           </View>
@@ -243,7 +243,7 @@ export default function ImportContacts() {
       <FlatList
         data={contacts}
         keyExtractor={(c) => c.id}
-        contentContainerClassName="gap-1 p-4 pb-28"
+        contentContainerClassName="gap-1 p-4 pb-28 w-full max-w-content self-center md:pt-8"
         ListHeaderComponent={
           <View className="mb-2 flex-row items-center justify-between">
             <Text className="font-sans text-[13px] text-muted">Tick the customers to add.</Text>
@@ -265,29 +265,31 @@ export default function ImportContacts() {
         )}
       />
       {error && <Text className="px-4 pb-2 font-sans text-sm text-danger">{error}</Text>}
-      <View className="absolute bottom-0 left-0 right-0 gap-2.5 border-t border-line bg-paper p-4">
-        <Pressable
-          onPress={() => setConfirmed((v) => !v)}
-          className="flex-row items-start gap-2.5"
-        >
-          <View
-            className={`mt-0.5 h-[18px] w-[18px] items-center justify-center rounded-[4px] border-[1.5px] ${confirmed ? "border-flame bg-flame" : "border-line"}`}
+      <View className="absolute bottom-0 left-0 right-0 items-center border-t border-line bg-paper p-4">
+        <View className="w-full max-w-content gap-2.5">
+          <Pressable
+            onPress={() => setConfirmed((v) => !v)}
+            className="flex-row items-start gap-2.5"
           >
-            {confirmed && <Text className="text-[13px] text-white">✓</Text>}
-          </View>
-          <Text className="flex-1 font-sans text-[13px] text-muted">
-            These are my own customers — people I&apos;ve done work for or who&apos;ve asked me
-            to.
-          </Text>
-        </Pressable>
-        <Button
-          onPress={importSelected}
-          disabled={selected.size === 0 || !confirmed || status === "importing"}
-        >
-          {status === "importing"
-            ? "Importing…"
-            : `Import ${selected.size} contact${selected.size === 1 ? "" : "s"}`}
-        </Button>
+            <View
+              className={`mt-0.5 h-[18px] w-[18px] items-center justify-center rounded-[4px] border-[1.5px] ${confirmed ? "border-flame bg-flame" : "border-line"}`}
+            >
+              {confirmed && <Text className="text-[13px] text-white">✓</Text>}
+            </View>
+            <Text className="flex-1 font-sans text-[13px] text-muted">
+              These are my own customers — people I&apos;ve done work for or who&apos;ve asked me
+              to.
+            </Text>
+          </Pressable>
+          <Button
+            onPress={importSelected}
+            disabled={selected.size === 0 || !confirmed || status === "importing"}
+          >
+            {status === "importing"
+              ? "Importing…"
+              : `Import ${selected.size} contact${selected.size === 1 ? "" : "s"}`}
+          </Button>
+        </View>
       </View>
     </View>
   );
@@ -350,7 +352,7 @@ function ImportDone({ result, inSetup, onMore }: { result: ImportResult; inSetup
       <SafeAreaView edges={["top"]} className="bg-paper">
         <AppHeader title="Import done" onBack={() => (inSetup ? router.navigate("/onboarding") : router.back())} />
       </SafeAreaView>
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-10">
+      <ScrollView contentContainerClassName="gap-4 p-4 pb-10 w-full max-w-content self-center md:pt-8">
         <View className="h-14 w-14 items-center justify-center rounded-full bg-flame-tint">
           <Icon name="check" size={26} color="#5FA3F0" />
         </View>

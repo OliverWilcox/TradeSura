@@ -138,7 +138,9 @@ function Carousel() {
   const [index, setIndex] = useState(0);
   const GAP = 12;
   const PEEK = 28;
-  const cardW = width - 32 - PEEK;
+  // The page sits in the 560pt `max-w-content` column on iPad, so size the
+  // cards off that column, not the whole window.
+  const cardW = Math.min(width, 560) - 32 - PEEK;
 
   function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
     const i = Math.round(e.nativeEvent.contentOffset.x / (cardW + GAP));
@@ -352,7 +354,7 @@ export default function HowItWorks() {
       <SafeAreaView edges={["top"]} className="bg-bg-deep">
         <AppHeader title="How it works" />
       </SafeAreaView>
-      <ScrollView className="flex-1" contentContainerClassName="px-4 pb-40 pt-4">
+      <ScrollView className="flex-1" contentContainerClassName="px-4 pb-40 pt-4 w-full max-w-content self-center md:pt-8">
         <Text className="text-[27px] font-extrabold leading-[32px] tracking-tight text-white">
           More trust. More customers. Paid every month.
         </Text>
@@ -443,21 +445,23 @@ export default function HowItWorks() {
       </ScrollView>
 
       {/* Sticky — always visible while scrolling (build notes §J). */}
-      <SafeAreaView edges={["bottom"]} className="absolute bottom-0 left-0 right-0 border-t border-line bg-bg px-4 pt-3">
-        {showStart && (
-          <Pressable
-            onPress={start}
-            className="min-h-[54px] items-center justify-center rounded-2xl bg-white"
-            accessibilityRole="button"
-          >
-            <Text className="text-[16px] font-extrabold text-on-light">
-              {signedIn ? "Build my first plan" : "Start now — it's free"}
-            </Text>
+      <SafeAreaView edges={["bottom"]} className="absolute bottom-0 left-0 right-0 items-center border-t border-line bg-bg px-4 pt-3">
+        <View className="w-full max-w-content">
+          {showStart && (
+            <Pressable
+              onPress={start}
+              className="min-h-[54px] items-center justify-center rounded-2xl bg-white"
+              accessibilityRole="button"
+            >
+              <Text className="text-[16px] font-extrabold text-on-light">
+                {signedIn ? "Build my first plan" : "Start now — it's free"}
+              </Text>
+            </Pressable>
+          )}
+          <Pressable onPress={backHome} hitSlop={6} className="items-center py-2.5">
+            <Text className="text-[13px] text-white/60">Back to home</Text>
           </Pressable>
-        )}
-        <Pressable onPress={backHome} hitSlop={6} className="items-center py-2.5">
-          <Text className="text-[13px] text-white/60">Back to home</Text>
-        </Pressable>
+        </View>
       </SafeAreaView>
     </View>
   );

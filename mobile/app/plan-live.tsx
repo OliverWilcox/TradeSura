@@ -125,7 +125,7 @@ export default function PlanLive() {
             <Icon name="close" size={16} weight="semibold" />
           </Pressable>
         </View>
-        <ScrollView contentContainerClassName="px-4 pb-12">
+        <ScrollView contentContainerClassName="px-4 pb-12 w-full max-w-content self-center md:pt-8">
           <View className="items-center pb-4 pt-2">
             <Confetti width={width - 32} height={200} reduceMotion={reduceMotion} />
             <RingMark size={150} />

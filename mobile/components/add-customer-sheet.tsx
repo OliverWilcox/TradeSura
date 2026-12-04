@@ -111,7 +111,7 @@ export function AddCustomerSheet({
       <Pressable className="flex-1 justify-end bg-black/60" onPress={onClose}>
         <Pressable
           onPress={(e) => e.stopPropagation()}
-          className="rounded-t-3xl border-t border-line-strong bg-paper px-5 pb-10 pt-4"
+          className="w-full max-w-content self-center rounded-t-3xl border-t border-line-strong bg-paper px-5 pb-10 pt-4"
         >
           <View className="mb-3 h-1 w-10 self-center rounded-full bg-line-strong" />
           <Text className="mb-1 text-center text-base font-bold text-ink">Offer a plan</Text>

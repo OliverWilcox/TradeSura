@@ -30,7 +30,7 @@ export function StaffHome() {
       <SafeAreaView edges={["top"]} className="bg-iron">
         <AppHeader />
       </SafeAreaView>
-      <ScrollView className="flex-1" contentContainerClassName="gap-3 px-4 pb-8 pt-4">
+      <ScrollView className="flex-1" contentContainerClassName="gap-3 px-4 pb-8 pt-4 w-full max-w-content self-center md:pt-8">
         <View>
           <Text className="text-2xl font-bold text-ink">
             {me?.firstName ? `Hi, ${me.firstName}` : "Hi"}

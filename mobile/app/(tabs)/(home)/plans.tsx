@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { View, Text, ScrollView, RefreshControl } from "react-native";
 import { useFocusEffect, useLocalSearchParams, router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Tiles } from "@/components/columns";
 import { api, ApiError } from "@/lib/api";
 import { AppHeader, Card, Pill, Tick, Button, ScreenTitle } from "@/components/ui";
 import { Skeleton, Bone, TextBone } from "@/components/skeleton";
@@ -101,7 +102,7 @@ export default function PlansHub() {
     return (
       <View className="flex-1 bg-panel">
         <SafeAreaView edges={["top"]} className="bg-iron">
-          <AppHeader title="My plans" />
+          <AppHeader title="My plans" wide />
         </SafeAreaView>
         {error ? (
           <View className="flex-1 items-center justify-center">
@@ -117,11 +118,11 @@ export default function PlansHub() {
   return (
     <View className="flex-1 bg-panel">
       <SafeAreaView edges={["top"]} className="bg-iron">
-        <AppHeader title="My plans" />
+        <AppHeader title="My plans" wide />
       </SafeAreaView>
       <ScrollView
         className="flex-1"
-        contentContainerClassName="gap-3.5 px-4 pb-8 pt-4"
+        contentContainerClassName="gap-3.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:max-w-wide md:pt-8"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <ScreenTitle
@@ -135,18 +136,22 @@ export default function PlansHub() {
 
         {/* The builder's Step 1 starter chips replace the old quick-start
             picker that used to open here. */}
-        <Button onPress={() => router.push("/plan-wizard")}>＋ Create a new plan</Button>
+        <Button className="md:self-start md:px-10" onPress={() => router.push("/plan-wizard")}>
+          ＋ Create a new plan
+        </Button>
 
 
         {error && <Text className="font-sans text-sm text-danger">{error}</Text>}
 
+        {/* iPad: plans two across, cards in a row matched in height. */}
+        <Tiles>
         {tiers.map((t) => {
           const fee = Math.floor(t.priceMonthlyPence * FEE_RATE); // rounded down, engineer's favour
           const pill =
             t.status === "LIVE" && lock ? { tone: "info" as const, label: () => readyLabel() } : STATUS_PILL[t.status];
           const lines = t.clauseLines ?? t.clauseTitles.map((title) => ({ title, note: null }));
           return (
-            <Card key={t.id}>
+            <Card key={t.id} className="md:flex-1">
               <View className="flex-row items-baseline justify-between">
                 <Text className="font-bold text-[17px] text-ink">{t.name}</Text>
                 {t.priceMonthlyPence > 0 ? (
@@ -181,6 +186,8 @@ export default function PlansHub() {
                   <Text className="mt-1.5 text-[13px] leading-[18px] text-muted">{readyNote(lock)}</Text>
                 ) : null}
               </View>
+              {/* Pins the buttons to the card bottom when a row is height-matched. */}
+              <View className="md:flex-1" />
               {t.status === "DRAFT" ? (
                 <Button
                   className="mt-3"
@@ -214,6 +221,7 @@ export default function PlansHub() {
             </Card>
           );
         })}
+        </Tiles>
         {tiers.some((t) => t.status !== "DRAFT") && <YearlyRule />}
       </ScrollView>
     </View>

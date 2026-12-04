@@ -46,32 +46,50 @@ function isTextLike(node: ReactNode): boolean {
 //    (Part 2.4 — "a couple of pictures centre them"; the text wins).
 // The retired "TRADESURA ✓" text mark is gone — every header wears the
 // final lockup.
-export function AppHeader({ title, right, onBack }: { title?: string; right?: ReactNode; onBack?: () => void }) {
+/** `wide`: the page uses the iPad grid column (max-w-wide), so the header row matches it. */
+export function AppHeader({
+  title,
+  right,
+  onBack,
+  wide = false,
+}: {
+  title?: string;
+  right?: ReactNode;
+  onBack?: () => void;
+  wide?: boolean;
+}) {
+  const column = wide ? "max-w-content md:max-w-wide" : "max-w-content";
+  // The bar is full-bleed; its row sits in the same centred column as the
+  // screen's content, so on iPad the back chevron and title line up with it.
   if (!title) {
     return (
-      <View className="flex-row items-center justify-between border-b border-line bg-bg-deep px-4 py-3">
-        <Lockup height={26} />
-        {right ?? <Avatar />}
+      <View className="border-b border-line bg-bg-deep">
+        <View className={`w-full ${column} flex-row items-center justify-between self-center px-4 py-3`}>
+          <Lockup height={26} />
+          {right ?? <Avatar />}
+        </View>
       </View>
     );
   }
   return (
-    <View className="flex-row items-center justify-between border-b border-line bg-bg-deep px-3 py-3">
-      <View className="flex-1 flex-row items-center gap-1.5">
-        <Pressable
-          onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          className="h-8 w-8 items-center justify-center"
-        >
-          <Icon name="back" size={20} weight="semibold" />
-        </Pressable>
-        <Text className="shrink text-[17px] font-bold text-ink" numberOfLines={1}>
-          {title}
-        </Text>
+    <View className="border-b border-line bg-bg-deep">
+      <View className={`w-full ${column} flex-row items-center justify-between self-center px-3 py-3`}>
+        <View className="flex-1 flex-row items-center gap-1.5">
+          <Pressable
+            onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            className="h-8 w-8 items-center justify-center"
+          >
+            <Icon name="back" size={20} weight="semibold" />
+          </Pressable>
+          <Text className="shrink text-[17px] font-bold text-ink" numberOfLines={1}>
+            {title}
+          </Text>
+        </View>
+        {right}
       </View>
-      {right}
     </View>
   );
 }
@@ -221,7 +239,7 @@ export function GateSheet({
       <Pressable className="flex-1 justify-end bg-black/60" onPress={onClose}>
         <Pressable
           onPress={(e) => e.stopPropagation()}
-          className="rounded-t-3xl border-t border-line-strong bg-paper px-5 pb-10 pt-4"
+          className="w-full max-w-content self-center rounded-t-3xl border-t border-line-strong bg-paper px-5 pb-10 pt-4"
         >
           <View className="mb-4 h-1 w-10 self-center rounded-full bg-line-strong" />
           <Text className={`text-[16px] font-semibold leading-6 ${amber ? "text-warn" : "text-ink"}`}>{reason}</Text>

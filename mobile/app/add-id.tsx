@@ -26,7 +26,7 @@ export default function AddId() {
       <SafeAreaView edges={["top"]} className="bg-bg-deep">
         <AppHeader title={me?.gasSafeVerifiedAt ? "Your Gas Safe ID" : "Add your Gas Safe ID"} />
       </SafeAreaView>
-      <ScrollView className="flex-1" contentContainerClassName="px-4 pb-10 pt-5">
+      <ScrollView className="flex-1" contentContainerClassName="px-4 pb-10 pt-5 w-full max-w-content self-center md:pt-8">
         <Text className="text-[15px] leading-[21px] text-white/85">
           We check every member&apos;s registration, usually within 24 hours. Your Verified Member
           badge goes live once we have a photo of your card.

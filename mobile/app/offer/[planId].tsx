@@ -104,7 +104,7 @@ export default function OfferLive() {
       <SafeAreaView edges={["top"]} className="bg-iron">
         <AppHeader title="Offer a plan" />
       </SafeAreaView>
-      <ScrollView className="flex-1" contentContainerClassName="gap-3.5 px-4 pb-8 pt-4">
+      <ScrollView className="flex-1" contentContainerClassName="gap-3.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:pt-8">
         {/* Part 16 — route 2's after-state: a quiet confirmation. */}
         {status && (
           <View className="flex-row items-center gap-2 rounded-xl bg-flame-tint px-3.5 py-2.5">

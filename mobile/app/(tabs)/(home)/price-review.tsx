@@ -90,7 +90,7 @@ export default function PriceReview() {
         <AppHeader title="Annual price review" />
       </SafeAreaView>
       {!data && !error && <CenteredSpinner label="Loading price review" />}
-      <ScrollView className="flex-1" contentContainerClassName="gap-2.5 px-4 pb-8 pt-4">
+      <ScrollView className="flex-1" contentContainerClassName="gap-2.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:pt-8">
         {error && <Text className="font-sans text-sm text-danger">{error}</Text>}
 
         {done && (

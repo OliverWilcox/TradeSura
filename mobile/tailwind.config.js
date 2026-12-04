@@ -29,6 +29,11 @@ module.exports = {
   darkMode: "class",
   theme: {
     extend: {
+      // iPad: screen content, sticky footers and bottom sheets sit in one
+      // centred column (`w-full max-w-content self-center`) instead of
+      // stretching to 820pt+. Phones are narrower than this, so it only
+      // ever bites on tablets. Headers, tab bar and backdrops stay full-bleed.
+      maxWidth: { content: "560px", wide: "1000px" },
       colors: {
         // surfaces
         iron: "#081321", // bg-deep — nav/header chrome

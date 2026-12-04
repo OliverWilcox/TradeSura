@@ -1424,7 +1424,7 @@ export default function SignUp() {
         >
           {/* Build Review 2 — pinned above the scroll so the logo and step
               count never slide under the status bar. */}
-          <View className="px-5 pt-2">
+          <View className="w-full max-w-content self-center px-5 pt-2">
             <View className="mb-3 flex-row items-center gap-2">
               <Pressable
                 onPress={() =>
@@ -1470,7 +1470,7 @@ export default function SignUp() {
           <ScrollView
             ref={scrollRef}
             className="flex-1"
-            contentContainerClassName="px-5 pb-8"
+            contentContainerClassName="px-5 pb-8 w-full max-w-content self-center md:pt-8"
             keyboardShouldPersistTaps="handled"
           >
             <View ref={contentRef} collapsable={false}>

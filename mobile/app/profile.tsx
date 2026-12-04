@@ -212,7 +212,7 @@ export default function ProfileScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
           {/* QA 25 Nov: scrolling closes the keyboard, so iOS stops pulling the view back to the focused box. */}
           <ScrollView
-            contentContainerClassName="gap-3 px-4 pb-10 pt-4"
+            contentContainerClassName="gap-3 px-4 pb-10 pt-4 w-full max-w-content self-center md:pt-8"
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
           >

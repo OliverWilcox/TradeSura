@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { api, ApiError } from "@/lib/api";
 import { AppHeader, Card, RowLine, ScreenTitle, SectionHeading } from "@/components/ui";
 import { CenteredSpinner } from "@/components/skeleton";
+import { Columns } from "@/components/columns";
 
 type Numbers = {
   livePlans: number;
@@ -57,7 +58,7 @@ export default function YourNumbers() {
   return (
     <View className="flex-1 bg-panel">
       <SafeAreaView edges={["top"]} className="bg-iron">
-        <AppHeader title="Your numbers" />
+        <AppHeader title="Your numbers" wide />
       </SafeAreaView>
       {!data ? (
         error ? (
@@ -68,11 +69,14 @@ export default function YourNumbers() {
       ) : (
         <ScrollView
           className="flex-1"
-          contentContainerClassName="gap-3.5 px-4 pb-8 pt-4"
+          contentContainerClassName="gap-3.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:max-w-wide md:pt-8"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
           <ScreenTitle title="Your numbers" intro="How you're keeping customers and winning new ones." />
 
+          {/* iPad: ratings on the left, the other numbers on the right. */}
+          <Columns
+            left={
           <Card>
             <SectionHeading>Ratings</SectionHeading>
             <Text className="mt-1.5 text-[19px] font-bold text-ink">
@@ -93,7 +97,9 @@ export default function YourNumbers() {
               <Text className="mt-1 text-[13px] text-muted">Customers are asked to rate after each logged service.</Text>
             )}
           </Card>
-
+            }
+            right={
+              <>
           <Card>
             <SectionHeading>Cancellations · last 90 days</SectionHeading>
             <Text className="mt-1.5 text-[14px] text-ink">
@@ -132,6 +138,9 @@ export default function YourNumbers() {
               </Text>
             </Card>
           </Pressable>
+              </>
+            }
+          />
         </ScrollView>
       )}
     </View>

@@ -126,7 +126,7 @@ export default function OfferReview() {
         <AppHeader title="Quick review" onBack={finish} />
       </SafeAreaView>
       {loadError ? (
-        <View className="flex-1 items-center justify-center gap-3 px-6">
+        <View className="w-full max-w-content flex-1 items-center justify-center gap-3 self-center px-6">
           <Text className="font-sans text-sm text-danger">{loadError}</Text>
           <Button variant="ghost" className="w-full" onPress={finish}>
             Done
@@ -138,7 +138,7 @@ export default function OfferReview() {
         </Skeleton>
       ) : emergency ? (
         // CLAUDE.md compliance 4 — the gas-emergency interlock, before anything else.
-        <ScrollView contentContainerClassName="gap-3.5 px-4 pb-8 pt-4">
+        <ScrollView contentContainerClassName="gap-3.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:pt-8">
           <Card className="border-danger">
             <Text className="text-[19px] font-bold text-danger">If you can smell gas, act now</Text>
             <Text className="mt-2 text-[14px] leading-5 text-ink">
@@ -154,7 +154,7 @@ export default function OfferReview() {
           </Card>
         </ScrollView>
       ) : done || status.reviewed ? (
-        <ScrollView contentContainerClassName="gap-3.5 px-4 pb-8 pt-4">
+        <ScrollView contentContainerClassName="gap-3.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:pt-8">
           <Card>
             <Micro>Thank you</Micro>
             <Text className="mt-1.5 text-[19px] font-bold text-ink">Review saved</Text>
@@ -167,7 +167,7 @@ export default function OfferReview() {
           </Card>
         </ScrollView>
       ) : (
-        <ScrollView className="flex-1" contentContainerClassName="gap-3.5 px-4 pb-8 pt-4" keyboardShouldPersistTaps="handled">
+        <ScrollView className="flex-1" contentContainerClassName="gap-3.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:pt-8" keyboardShouldPersistTaps="handled">
           <Card>
             <Text className="text-[19px] font-bold text-ink">
               {first ? `Thanks, ${first}. ` : ""}Before I go, would you leave me a quick review?

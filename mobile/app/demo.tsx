@@ -77,7 +77,7 @@ export default function Demo() {
       <SafeAreaView edges={["top"]} className="bg-iron">
         <AppHeader title={practice ? "Practice" : "Show a customer"} />
       </SafeAreaView>
-      <ScrollView className="flex-1" contentContainerClassName="gap-3.5 px-4 pb-8 pt-4">
+      <ScrollView className="flex-1" contentContainerClassName="gap-3.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:pt-8">
         {practice && (
           <Card className="border-warn">
             <Text className="font-bold text-sm text-warn">PRACTICE</Text>
@@ -105,7 +105,7 @@ export default function Demo() {
       </ScrollView>
       {/* The one action sits at the bottom, in thumb reach (QA 26 Nov). */}
       <SafeAreaView edges={["bottom"]} className="border-t border-line bg-panel">
-        <View className="px-4 pt-3">
+        <View className="w-full max-w-content self-center px-4 pt-3">
           <Button
             onPress={() => {
               setLoading(true);

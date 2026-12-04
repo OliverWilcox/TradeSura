@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { View, Text, ScrollView, TextInput, KeyboardAvoidingView, Platform, RefreshControl } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Tiles } from "@/components/columns";
 import { api, ApiError } from "@/lib/api";
 import { AppHeader, Card, Button, Pill, ScreenTitle } from "@/components/ui";
 
@@ -64,11 +65,11 @@ export default function Ratings() {
   return (
     <View className="flex-1 bg-panel">
       <SafeAreaView edges={["top"]} className="bg-iron">
-        <AppHeader title="Ratings" />
+        <AppHeader title="Ratings" wide />
       </SafeAreaView>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
         <ScrollView
-          contentContainerClassName="gap-3 px-4 pb-10 pt-4"
+          contentContainerClassName="gap-3 px-4 pb-10 pt-4 w-full max-w-content self-center md:max-w-wide md:pt-8"
           keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
@@ -113,8 +114,10 @@ export default function Ratings() {
             </Card>
           )}
 
+          {/* iPad: ratings two across; each row matched in height. */}
+          <Tiles gap={12}>
           {data?.ratings.map((r) => (
-            <Card key={r.id}>
+            <Card key={r.id} className="md:flex-1">
               <View className="flex-row items-center justify-between">
                 <Text className="text-base text-flame">
                   {"★".repeat(r.stars ?? 0)}
@@ -153,6 +156,9 @@ export default function Ratings() {
                   </Button>
                 </View>
               ) : (
+                <>
+                {/* Pins Reply to the card bottom when a row is height-matched. */}
+                <View className="md:flex-1" />
                 <Button
                   variant="ghost"
                   className="mt-2.5"
@@ -164,9 +170,11 @@ export default function Ratings() {
                 >
                   Reply
                 </Button>
+                </>
               )}
             </Card>
           ))}
+          </Tiles>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

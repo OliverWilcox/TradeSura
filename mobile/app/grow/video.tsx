@@ -32,7 +32,7 @@ export default function VideoScreen() {
       <SafeAreaView edges={["top"]} className="bg-iron">
         <AppHeader title="60-second video" />
       </SafeAreaView>
-      <ScrollView contentContainerClassName="gap-3.5 px-4 pb-10 pt-4">
+      <ScrollView contentContainerClassName="gap-3.5 px-4 pb-10 pt-4 w-full max-w-content self-center md:pt-8">
         <Card>
           <Text className="text-[17px] font-bold text-ink">How to offer a plan in 60 seconds</Text>
           <Text className="mt-1.5 text-[14px] leading-[20px] text-muted">

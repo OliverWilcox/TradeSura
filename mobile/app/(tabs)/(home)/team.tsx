@@ -69,7 +69,7 @@ export default function Team() {
         <AppHeader title="Team" />
       </SafeAreaView>
       {!staff && !error && <CenteredSpinner label="Loading your team" />}
-      <ScrollView className="flex-1" contentContainerClassName="gap-2.5 px-4 pb-8 pt-4">
+      <ScrollView className="flex-1" contentContainerClassName="gap-2.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:pt-8">
         {error && <Text className="font-sans text-sm text-danger">{error}</Text>}
         <Text className="px-1 font-sans text-sm text-muted">
           Your engineers sign in to their own accounts and can add customers to your plans. They never

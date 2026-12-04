@@ -285,7 +285,7 @@ export default function OfferStart() {
       </SafeAreaView>
 
       {loadError ? (
-        <View className="flex-1 items-center justify-center gap-3 px-6">
+        <View className="w-full max-w-content flex-1 items-center justify-center gap-3 self-center px-6">
           <Text className="font-sans text-sm text-danger">{loadError}</Text>
           <Button onPress={load} variant="ghost" className="w-full">
             Try again
@@ -294,7 +294,7 @@ export default function OfferStart() {
       ) : customers === null || tierCount === null ? (
         <OfferSkeleton />
       ) : (
-        <ScrollView className="flex-1" contentContainerClassName="gap-3.5 px-4 pb-8 pt-4">
+        <ScrollView className="flex-1" contentContainerClassName="gap-3.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:pt-8">
           {tierCount > 0 && (
             <Card>
               <Micro className="text-flame">At the job</Micro>

@@ -4,6 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, ApiError } from "@/lib/api";
 import { AppHeader, Card, Micro, Pill, RowLine, Tick, Button } from "@/components/ui";
+import { Columns } from "@/components/columns";
 import { Skeleton, Bone, TextBone, RowBone } from "@/components/skeleton";
 import { CancelSaveCard } from "@/components/cancel-save-card";
 import { PassportSection } from "@/components/passport-section";
@@ -284,7 +285,7 @@ export default function CustomerDetail() {
     return (
       <View className="flex-1 bg-panel">
         <SafeAreaView edges={["top"]} className="bg-iron">
-          <AppHeader title="Customer" />
+          <AppHeader title="Customer" wide />
         </SafeAreaView>
         <Skeleton label="Loading customer" className="gap-3.5 px-4 pt-4">
           <View className="flex-row items-start justify-between gap-2">
@@ -318,9 +319,9 @@ export default function CustomerDetail() {
   return (
     <View className="flex-1 bg-panel">
       <SafeAreaView edges={["top"]} className="bg-iron">
-        <AppHeader title="Customer" />
+        <AppHeader title="Customer" wide />
       </SafeAreaView>
-      <ScrollView className="flex-1" contentContainerClassName="gap-3.5 px-4 pb-8 pt-4">
+      <ScrollView className="flex-1" contentContainerClassName="gap-3.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:max-w-wide md:pt-8">
         <View className="flex-row items-start justify-between gap-2">
           <View className="shrink">
             <Text className="font-bold text-xl text-ink">
@@ -331,6 +332,10 @@ export default function CustomerDetail() {
           {c.plan ? <Pill tone="info">ON PLAN</Pill> : <Pill tone="off">NO PLAN</Pill>}
         </View>
 
+        {/* iPad: the plan and Home Passport on the left; contact and plan actions on the right. */}
+        <Columns
+          left={
+            <>
         <CancelSaveCard customerId={c.id} onChange={load} />
 
         {/* Retention §3 — a failed Direct Debit, so the installer can follow up. */}
@@ -430,6 +435,10 @@ export default function CustomerDetail() {
 
         <PassportSection customerId={c.id} />
 
+            </>
+          }
+          right={
+            <>
         {/* Part 10 — Contact card. Review 4: 07… mobiles you can tap, and Edit. */}
         {editing ? (
           <EditDetails
@@ -540,6 +549,9 @@ export default function CustomerDetail() {
             )}
           </View>
         )}
+            </>
+          }
+        />
       </ScrollView>
     </View>
   );

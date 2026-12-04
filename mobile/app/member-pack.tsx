@@ -102,7 +102,7 @@ export default function MemberPack() {
       <SafeAreaView edges={["top"]} className="bg-iron">
         <AppHeader title="Member pack" />
       </SafeAreaView>
-      <ScrollView contentContainerClassName="gap-3 px-4 pb-10 pt-4">
+      <ScrollView contentContainerClassName="gap-3 px-4 pb-10 pt-4 w-full max-w-content self-center md:pt-8">
         <View>
           <Text className="text-[22px] font-bold text-ink">Your free member pack</Text>
           <Text className="mt-1.5 text-[14.5px] leading-[21px] text-muted">

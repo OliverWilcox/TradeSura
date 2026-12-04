@@ -125,7 +125,7 @@ export default function GetPaid() {
       <SafeAreaView edges={["top"]} className="bg-iron">
         <AppHeader title="Getting started · Get paid" />
       </SafeAreaView>
-      <ScrollView contentContainerClassName="gap-3 px-4 pb-8 pt-5">
+      <ScrollView contentContainerClassName="gap-3 px-4 pb-8 pt-5 w-full max-w-content self-center md:pt-8">
         <View className="flex-row items-center justify-center gap-6 py-3">
           {/* A Direct Debit set up on the customer's phone — a tick, not contactless. */}
           <View

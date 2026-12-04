@@ -7,6 +7,7 @@ import { pushPermission, registerForPush } from "@/lib/push";
 import { useAuth } from "@/lib/auth-context";
 import { StaffHome } from "@/components/staff-home";
 import { AppHeader, Card, Micro, Button, GateSheet } from "@/components/ui";
+import { Columns } from "@/components/columns";
 import { Icon, type IconName } from "@/components/icon";
 import { RingProgress, payoutWeekProgress } from "@/components/ring-progress";
 import { RingMark } from "@/components/ring-mark";
@@ -294,11 +295,11 @@ function OwnerHome() {
   return (
     <View className="flex-1 bg-panel">
       <SafeAreaView edges={["top"]} className="bg-paper">
-        <AppHeader />
+        <AppHeader wide />
       </SafeAreaView>
       <ScrollView
         className="flex-1"
-        contentContainerClassName="gap-3.5 px-4 pb-8 pt-4"
+        contentContainerClassName="gap-3.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:max-w-wide md:pt-8"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <Text className="text-[22px] font-extrabold tracking-tight text-ink">
@@ -333,6 +334,11 @@ function OwnerHome() {
         {error && <Text className="text-sm text-danger">{error}</Text>}
         {data && (
           <>
+            {/* iPad: setup and income on the left, the day and growth on the
+                right. Phones stack left then right — the original order. */}
+            <Columns
+              left={
+                <>
             {/* Part 6.2/6.3 LAW — one hero number, nothing else on this card;
                 the ring is dormant until the first live plan, then it wakes
                 and draws in the payout week's progress. */}
@@ -516,6 +522,11 @@ function OwnerHome() {
               </Card>
             )}
 
+                </>
+              }
+              right={
+                <>
+
             {data.noPlan >= 5 && (
               <Card className="border-[rgba(242,184,75,.3)] bg-warn-tint">
                 <View className="flex-row items-center justify-between">
@@ -650,6 +661,9 @@ function OwnerHome() {
                 />
               </View>
             )}
+                </>
+              }
+            />
           </>
         )}
       </ScrollView>

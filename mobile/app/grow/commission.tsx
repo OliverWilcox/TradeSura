@@ -64,7 +64,7 @@ export default function CommissionScreen() {
         <AppHeader title="Staff commission" />
       </SafeAreaView>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
-        <ScrollView contentContainerClassName="gap-3.5 px-4 pb-10 pt-4" keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerClassName="gap-3.5 px-4 pb-10 pt-4 w-full max-w-content self-center md:pt-8" keyboardShouldPersistTaps="handled">
           <Card>
             <Text className="text-[15px] font-semibold text-ink">Reward your team for the plans they sell</Text>
             <Text className="mt-0.5 text-[13px] leading-[18px] text-muted">

@@ -19,7 +19,7 @@ export function StaffAccount() {
       <SafeAreaView edges={["top"]} className="bg-iron">
         <AppHeader title="Account" />
       </SafeAreaView>
-      <ScrollView className="flex-1" contentContainerClassName="gap-2.5 px-4 pb-8 pt-4">
+      <ScrollView className="flex-1" contentContainerClassName="gap-2.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:pt-8">
         <Card>
           <View className="flex-row items-center gap-3">
             <Avatar size={44} />

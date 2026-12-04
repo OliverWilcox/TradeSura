@@ -59,7 +59,7 @@ export default function GoalScreen() {
         <AppHeader title="First month goal" />
       </SafeAreaView>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
-        <ScrollView contentContainerClassName="gap-3.5 px-4 pb-10 pt-4" keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerClassName="gap-3.5 px-4 pb-10 pt-4 w-full max-w-content self-center md:pt-8" keyboardShouldPersistTaps="handled">
           {goal && !editing && target > 0 && (
             <Card>
               <Micro>This month</Micro>

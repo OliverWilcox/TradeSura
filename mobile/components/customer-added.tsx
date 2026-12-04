@@ -20,7 +20,7 @@ export function CustomerAdded({ firstName, onAnother }: { firstName: string; onA
       <SafeAreaView edges={["top"]} className="bg-paper">
         <AppHeader title="Customer added" onBack={() => exit(() => router.replace("/(tabs)/(customers)/customers"))} />
       </SafeAreaView>
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-10">
+      <ScrollView contentContainerClassName="gap-4 p-4 pb-10 w-full max-w-content self-center md:pt-8">
         <View className="h-14 w-14 items-center justify-center rounded-full bg-flame-tint">
           <Icon name="check" size={26} color="#5FA3F0" />
         </View>

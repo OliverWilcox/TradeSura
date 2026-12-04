@@ -120,7 +120,7 @@ export default function EditPlan() {
         <SafeAreaView edges={["top"]} className="bg-iron">
           <AppHeader title="Edit plan" />
         </SafeAreaView>
-        <View className="flex-1 items-center justify-center gap-3 px-6">
+        <View className="w-full max-w-content flex-1 items-center justify-center gap-3 self-center px-6">
           <Text className="font-sans text-sm text-danger">{loadError}</Text>
           <Button onPress={load} variant="ghost" className="w-full">
             Try again
@@ -157,7 +157,7 @@ export default function EditPlan() {
       <SafeAreaView edges={["top"]} className="bg-iron">
         <AppHeader title={tier.name} />
       </SafeAreaView>
-      <View className="gap-2.5 px-4 pb-8 pt-4">
+      <View className="w-full max-w-content gap-2.5 self-center px-4 pb-8 pt-4 md:pt-8">
         <Pill tone={pill.tone}>{pill.label(activePlanCount)}</Pill>
         {tier.status === "LIVE" && lock && readyNote(lock) ? (
           <Text className="text-[13px] leading-[18px] text-muted">{readyNote(lock)}</Text>

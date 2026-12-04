@@ -96,7 +96,7 @@ export default function FirstTenScreen() {
       <SafeAreaView edges={["top"]} className="bg-iron">
         <AppHeader title="Pick your first 10" />
       </SafeAreaView>
-      <ScrollView contentContainerClassName="gap-3.5 px-4 pb-10 pt-4" keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerClassName="gap-3.5 px-4 pb-10 pt-4 w-full max-w-content self-center md:pt-8" keyboardShouldPersistTaps="handled">
         <Card>
           <Text className="text-[22px] font-extrabold text-ink">{Math.min(10, sentBefore + (results?.filter((r) => r.outcome !== "failed").length ?? 0))}/10 offered</Text>
           <Text className="mt-1 text-[13px] leading-[19px] text-muted">

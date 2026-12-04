@@ -236,7 +236,7 @@ export default function Jobs() {
       </SafeAreaView>
       <ScrollView
         className="flex-1"
-        contentContainerClassName="gap-3.5 px-4 pb-8 pt-4"
+        contentContainerClassName="gap-3.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:pt-8"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <ScreenTitle

@@ -7,6 +7,7 @@ import { router, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, apiText, ApiError, getHasSeenFirstPayout, setHasSeenFirstPayout } from "@/lib/api";
 import { AppHeader, Card, Micro, Pill, RowLine, Button } from "@/components/ui";
+import { Columns } from "@/components/columns";
 import { RingProgress, payoutWeekProgress } from "@/components/ring-progress";
 import { Icon } from "@/components/icon";
 import { PayoutTimeline } from "@/components/payout-timeline";
@@ -204,11 +205,11 @@ export default function Payouts() {
   return (
     <View className="flex-1 bg-panel">
       <SafeAreaView edges={["top"]} className="bg-iron">
-        <AppHeader />
+        <AppHeader wide />
       </SafeAreaView>
       <ScrollView
         className="flex-1"
-        contentContainerClassName="gap-3.5 px-4 pb-8 pt-4"
+        contentContainerClassName="gap-3.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:max-w-wide md:pt-8"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <Text className="text-[28px] font-extrabold tracking-tight text-ink">Payouts</Text>
@@ -244,6 +245,10 @@ export default function Payouts() {
 
         {data && (
           <>
+            {/* iPad: the payout and its timeline on the left, the money detail on the right. */}
+            <Columns
+              left={
+                <>
             {/* E11 / Part 12 — "NEXT PAYOUT hero with the ring docked,"
                 drawing in the payout week's progress (see
                 components/ring-progress.tsx for the LAW exception this is
@@ -299,6 +304,10 @@ export default function Payouts() {
                 Friday, with real dates. */}
             <PayoutTimeline refreshKey={data} />
 
+                </>
+              }
+              right={
+                <>
             <Card>
               <Micro className="mb-1.5">This month, transparently</Micro>
               <RowLine
@@ -423,6 +432,9 @@ export default function Payouts() {
                 {exporting ? "Preparing…" : "Tax-year export (CSV)"}
               </Button>
             </Card>
+                </>
+              }
+            />
           </>
         )}
       </ScrollView>

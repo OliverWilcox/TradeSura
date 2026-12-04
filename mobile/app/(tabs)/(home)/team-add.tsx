@@ -120,7 +120,7 @@ export default function TeamAdd() {
       <SafeAreaView edges={["top"]} className="bg-iron">
         <AppHeader title="Add an engineer" />
       </SafeAreaView>
-      <ScrollView className="flex-1" contentContainerClassName="gap-2.5 px-4 pb-10 pt-4" keyboardShouldPersistTaps="handled">
+      <ScrollView className="flex-1" contentContainerClassName="gap-2.5 px-4 pb-10 pt-4 w-full max-w-content self-center md:pt-8" keyboardShouldPersistTaps="handled">
         <Card>
           {field("First name", "firstName", firstName, setFirstName, { autoCapitalize: "words" })}
           {field("Last name", "lastName", lastName, setLastName, { autoCapitalize: "words" })}

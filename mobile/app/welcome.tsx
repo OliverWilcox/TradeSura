@@ -241,7 +241,7 @@ export default function Welcome() {
           ref={scrollRef}
           keyboardShouldPersistTaps="handled"
           className="flex-1"
-          contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 }}
+          contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8, width: "100%", maxWidth: 560, alignSelf: "center" }}
           showsVerticalScrollIndicator={false}
           bounces={false}
         >

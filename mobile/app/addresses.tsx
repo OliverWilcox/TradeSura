@@ -86,7 +86,7 @@ export default function AddressesScreen() {
         <AppHeader title="Addresses" />
       </SafeAreaView>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
-        <ScrollView contentContainerClassName="gap-3.5 px-4 pb-10 pt-4" keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerClassName="gap-3.5 px-4 pb-10 pt-4 w-full max-w-content self-center md:pt-8" keyboardShouldPersistTaps="handled">
           {!loaded ? (
             <Card>
               <Skeleton label="Loading your addresses" className="gap-2">

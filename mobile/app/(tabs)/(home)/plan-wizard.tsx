@@ -680,7 +680,7 @@ export default function PlanWizard() {
   return (
     <View className="flex-1 bg-bg">
       <SafeAreaView edges={["top"]} className="bg-bg">
-        <View className="flex-row items-center gap-2 px-3 pb-2 pt-2">
+        <View className="w-full max-w-content flex-row items-center gap-2 self-center px-3 pb-2 pt-2">
           <Pressable
             onPress={exit}
             hitSlop={10}
@@ -715,8 +715,10 @@ export default function PlanWizard() {
           )}
         </View>
         {!isEdit && (
-          <View className="mx-4 mb-1 h-1.5 overflow-hidden rounded-full bg-line-strong">
-            <View className="h-full rounded-full bg-flame" style={{ width: `${(step / 4) * 100}%` }} />
+          <View className="mb-1 w-full max-w-content self-center px-4">
+            <View className="h-1.5 overflow-hidden rounded-full bg-line-strong">
+              <View className="h-full rounded-full bg-flame" style={{ width: `${(step / 4) * 100}%` }} />
+            </View>
           </View>
         )}
       </SafeAreaView>
@@ -724,7 +726,7 @@ export default function PlanWizard() {
       <ScrollView
         ref={scrollRef}
         className="flex-1"
-        contentContainerClassName="gap-3 px-4 pb-8 pt-4"
+        contentContainerClassName="gap-3 px-4 pb-8 pt-4 w-full max-w-content self-center md:pt-8"
         keyboardShouldPersistTaps="handled"
       >
         {activePlanCount > 0 && (
@@ -1249,7 +1251,7 @@ export default function PlanWizard() {
       {/* Review 3 §3 — inside flows the main button sits in a sticky footer. */}
       {(isEdit || step !== 1) && (
         <SafeAreaView edges={["bottom"]} className="border-t border-line-strong bg-bg">
-          <View className="px-4 py-3">
+          <View className="w-full max-w-content self-center px-4 py-3">
             {isEdit ? (
               <Button
                 onPress={saveSingleStep}
@@ -1272,7 +1274,7 @@ export default function PlanWizard() {
 
       {step === 1 && !isEdit && (
         <SafeAreaView edges={["bottom"]} className="border-t border-line-strong bg-bg">
-          <View className="flex-row items-center gap-3 px-4 py-3">
+          <View className="w-full max-w-content self-center flex-row items-center gap-3 px-4 py-3">
             <View className="flex-1">
               <Text className="text-[19px] font-bold text-ink">{selected.size} selected</Text>
               {/* Not on our own quick starts — the warning is for plans they build up. */}
@@ -1295,7 +1297,7 @@ export default function PlanWizard() {
         <Pressable className="flex-1 justify-end bg-black/60" onPress={() => setQualAsk(null)}>
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            className="rounded-t-3xl border-t border-line-strong bg-paper px-5 pb-10 pt-4"
+            className="w-full max-w-content self-center rounded-t-3xl border-t border-line-strong bg-paper px-5 pb-10 pt-4"
           >
             <View className="mb-4 h-1 w-10 self-center rounded-full bg-line-strong" />
             <Text className="text-[18px] font-bold text-ink">Confirm you&apos;re qualified for this</Text>
@@ -1331,7 +1333,7 @@ export default function PlanWizard() {
         <Pressable className="flex-1 justify-end bg-black/60" onPress={() => setInfo(null)}>
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            className="rounded-t-3xl border-t border-line-strong bg-paper px-5 pb-10 pt-4"
+            className="w-full max-w-content self-center rounded-t-3xl border-t border-line-strong bg-paper px-5 pb-10 pt-4"
           >
             <View className="mb-4 h-1 w-10 self-center rounded-full bg-line-strong" />
             <Text className="text-[18px] font-bold text-ink">{info?.title}</Text>

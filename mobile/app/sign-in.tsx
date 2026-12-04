@@ -163,7 +163,7 @@ export default function SignIn() {
           className="flex-1"
         >
           <ScrollView
-            contentContainerClassName="flex-grow px-5 pb-4"
+            contentContainerClassName="flex-grow px-5 pb-4 w-full max-w-content self-center md:pt-8"
             keyboardShouldPersistTaps="handled"
           >
             <Pressable

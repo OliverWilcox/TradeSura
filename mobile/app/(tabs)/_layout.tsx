@@ -143,7 +143,9 @@ function CustomTabBar({ state, navigation }: TabBarProps) {
         accessibilityLabel={badge ? `${TAB_LABELS[route.name]}, ${badge} due` : TAB_LABELS[route.name]}
         className="flex-1 items-center justify-center gap-0.5 py-1.5"
       >
-        <View>
+        {/* Fixed 24pt slot, so the badge is pinned to the icon box even if
+            a glyph fails to draw. */}
+        <View style={{ width: 24, height: 24 }}>
           <Icon name={TAB_ICONS[route.name]} size={24} color={color} weight={focused ? "semibold" : "regular"} />
           {badge > 0 && (
             <View
@@ -177,7 +179,7 @@ function CustomTabBar({ state, navigation }: TabBarProps) {
       }}
     >
       <SafeAreaView edges={["bottom"]}>
-        <View className="flex-row items-center px-2 pt-1">
+        <View className="w-full max-w-content flex-row items-center self-center px-2 pt-1">
           {leftTabs.map(renderTab)}
           {/* Reserved slot for the hero — a real flex child sized like the
               other tabs, so it can never sit on top of one. Label beneath,

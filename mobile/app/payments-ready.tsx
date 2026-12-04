@@ -44,7 +44,7 @@ export default function PaymentsReady() {
   return (
     <View className="flex-1 bg-bg">
       <SafeAreaView edges={["top", "bottom"]} className="flex-1">
-        <ScrollView contentContainerClassName="px-4 pb-6">
+        <ScrollView contentContainerClassName="px-4 pb-6 w-full max-w-content self-center md:pt-8">
           <View className="items-center pb-4 pt-10">
             <Animated.View
               style={{

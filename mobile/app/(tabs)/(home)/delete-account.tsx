@@ -33,7 +33,7 @@ export default function DeleteAccount() {
       <SafeAreaView edges={["top"]} className="bg-iron">
         <AppHeader title="Delete my account" />
       </SafeAreaView>
-      <ScrollView className="flex-1" contentContainerClassName="gap-2.5 px-4 pb-8 pt-4">
+      <ScrollView className="flex-1" contentContainerClassName="gap-2.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:pt-8">
         <Card>
           <Text className="font-sans text-sm text-ink">
             {isStaff
