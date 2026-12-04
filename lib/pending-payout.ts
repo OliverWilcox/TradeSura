@@ -7,6 +7,8 @@ export type PendingPayout = {
   monthlyPence: number;
   /** The Friday their first payout should land. */
   firstPayoutAt: string;
+  /** Set when bank holidays move it off the Friday (Build Review 30 Nov). */
+  firstPayoutNote?: string;
 };
 
 export type TimelineView = {
@@ -54,10 +56,10 @@ export async function pendingFirstPayout(engineerId: string, now = new Date()): 
     (sum, p) => sum + Math.round(firstMemberYearlyPence(p.priceMonthlyPence ?? 0, p.billingInterval) / 12),
     0,
   );
-  const firstPayoutAt = plans
-    .map((p) => timelineFor(p, FIRST_PAYOUT_HOLD_DAYS, now).payoutAt)
-    .sort()[0];
-  return { monthlyPence, firstPayoutAt };
+  const first = plans
+    .map((p) => timelineFor(p, FIRST_PAYOUT_HOLD_DAYS, now))
+    .sort((a, b) => a.payoutAt.localeCompare(b.payoutAt))[0];
+  return { monthlyPence, firstPayoutAt: first.payoutAt, ...(first.payoutNote ? { firstPayoutNote: first.payoutNote } : {}) };
 }
 
 /**

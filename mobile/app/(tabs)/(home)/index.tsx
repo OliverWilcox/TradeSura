@@ -42,7 +42,7 @@ type Dashboard = {
   nextPayoutPence: number | null;
   nextPayoutDate: string | null;
   // Matt, 30 Oct §9.3 — until the first payout lands.
-  pending?: { monthlyPence: number; firstPayoutAt: string } | null;
+  pending?: { monthlyPence: number; firstPayoutAt: string; firstPayoutNote?: string } | null;
   referral: { name: string; ratePercent: number } | null;
   emergencies: number;
   offersWaiting: { customerFirstName: string; planId: string } | null;
@@ -405,6 +405,10 @@ function OwnerHome() {
                       })}
                     </Text>
                   </Text>
+                  {/* Build Review 30 Nov — say why it isn't a Friday (bank holidays). */}
+                  {data.pending.firstPayoutNote && (
+                    <Text className="mt-1 text-[13px] leading-[18px] text-muted">{data.pending.firstPayoutNote}</Text>
+                  )}
                 </Card>
               </Pressable>
             )}

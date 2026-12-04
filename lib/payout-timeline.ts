@@ -49,7 +49,33 @@ export type PayoutTimeline = {
   firstCollectionAt: string;
   clearsAt: string;
   payoutAt: string;
+  /** Build Review 30 Nov — set when bank holidays move the Friday payout, e.g. "Fri 25 Dec is Christmas Day…". */
+  payoutNote?: string;
 };
+
+// Names for the holidays a Friday payout can land on or run into.
+const HOLIDAY_NAMES: Record<string, string> = {
+  "12-25": "Christmas Day",
+  "12-26": "Boxing Day",
+  "01-01": "New Year's Day",
+};
+
+/**
+ * Why a payout isn't on its Friday: "Fri 25 Dec is Christmas Day and Mon 28 Dec
+ * is a bank holiday, so this payout reaches your bank on Tue 29 Dec."
+ */
+export function holidayShiftNote(friday: Date, payout: Date): string | undefined {
+  if (iso(friday) === iso(payout)) return undefined;
+  const parts: string[] = [];
+  for (let d = friday; d < payout; d = new Date(d.getTime() + DAY)) {
+    if (!BANK_HOLIDAYS.has(iso(d))) continue;
+    const name = HOLIDAY_NAMES[iso(d).slice(5)];
+    parts.push(`${shortDay(iso(d))} is ${name ?? "a bank holiday"}`);
+  }
+  if (parts.length === 0) return undefined;
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+  return `${list}, so this payout reaches your bank on ${shortDay(iso(payout))}, the next working day.`;
+}
 
 /**
  * One customer's money, from joining to the engineer's bank. `firstCollectionAt`
@@ -71,15 +97,17 @@ export function payoutTimeline(opts: {
   const held = new Date(collection.getTime() + (opts.holdDays ?? FIRST_PAYOUT_HOLD_DAYS) * DAY);
   const today = day(opts.now ?? new Date());
   const ready = held > clears ? held : clears;
-  let payout = fridayOnOrAfter(ready < today ? today : ready);
+  const friday = fridayOnOrAfter(ready < today ? today : ready);
   // A bank-holiday Friday's payout reaches the bank the next working day.
-  if (!isWorkingDay(payout)) payout = addWorkingDays(payout, 1);
+  const payout = isWorkingDay(friday) ? friday : addWorkingDays(friday, 1);
+  const payoutNote = holidayShiftNote(friday, payout);
   return {
     joinedAt: iso(joined),
     coolingOffEndsAt: iso(coolingOff),
     firstCollectionAt: iso(collection),
     clearsAt: iso(clears),
     payoutAt: iso(payout),
+    ...(payoutNote ? { payoutNote } : {}),
   };
 }
 

@@ -9,6 +9,8 @@ type Timeline = {
   firstCollectionAt: string;
   clearsAt: string;
   payoutAt: string;
+  /** Bank holidays moved the Friday payout (Build Review 30 Nov). */
+  payoutNote?: string;
 };
 type View_ = {
   basis: "customer" | "example";
@@ -68,6 +70,10 @@ export function PayoutTimeline({ refreshKey }: { refreshKey?: unknown }) {
           </Text>
         </View>
       ))}
+      {/* Build Review 30 Nov — "Tue 29 Dec" needs its reason: Christmas moved it off the Friday. */}
+      {t.payoutNote && (
+        <Text className="mt-2 text-[13px] leading-[18px] font-semibold text-ink">{t.payoutNote}</Text>
+      )}
       {/* Matt, 16 Nov: the date read as if the 7-day hold came on top. It's in it. */}
       <Text className="mt-2 text-[13px] leading-[18px] text-muted">
         {data.firstPayoutHeld === true

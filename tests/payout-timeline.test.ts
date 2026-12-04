@@ -34,6 +34,16 @@ describe("payout timeline", () => {
     expect(t.payoutAt).toBe("2027-01-04");
   });
 
+  it("says why when Christmas moves the payout off its Friday (Build Review 30 Nov: 'Tue 29 Dec')", () => {
+    const t = payoutTimeline({ joinedAt: at("2026-12-04"), now: at("2026-12-04") });
+    expect(t.payoutAt).toBe("2026-12-29");
+    expect(t.payoutNote).toBe(
+      "Fri 25 Dec is Christmas Day and Mon 28 Dec is a bank holiday, so this payout reaches your bank on Tue 29 Dec, the next working day.",
+    );
+    // An ordinary Friday carries no note.
+    expect(payoutTimeline({ joinedAt: at("2026-11-02"), now: at("2026-11-02") }).payoutNote).toBeUndefined();
+  });
+
   it("a payout date already gone rolls on to the coming Friday", () => {
     const t = payoutTimeline({ joinedAt: at("2026-09-01"), now: at("2026-11-02") });
     expect(t.payoutAt).toBe("2026-11-06");
