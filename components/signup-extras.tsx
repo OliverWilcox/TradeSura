@@ -72,7 +72,8 @@ export function LandlordToggle({ value, onChange }: { value: boolean; onChange: 
 }
 
 /**
- * §7.7 — Home Passport, "Cover your parents' boiler" and local proof (only
+ * §7.7 — Home Passport, "Look after your parents' boiler" (was "Cover…":
+ * an insurance word, Build Review 30 Nov) and local proof (only
  * once it's real), then the small "Send me the details" capture for a
  * customer who's thinking about it: name, mobile and consent, then the link
  * again at 2 and 7 days.
@@ -99,7 +100,7 @@ export function HomePassportBlock({
         place, and it passes to the next owner when you move.
       </p>
       <p className="text-[13px] text-muted mt-2">
-        <b className="text-ink">Cover your parents&apos; boiler.</b>{" "}You can join for someone else&apos;s home and pay
+        <b className="text-ink">Look after your parents&apos; boiler.</b>{" "}You can join for someone else&apos;s home and pay
         for it yourself: just put their address in at the next step.
       </p>
       {localProof && <p className="text-[13px] text-ink mt-2">{localProof}</p>}

@@ -21,7 +21,6 @@ import { Lockup } from "@/components/ui";
 import { AuthBackdrop } from "@/components/auth-backdrop";
 import { Icon } from "@/components/icon";
 import { PoweredByStripe } from "@/components/stripe-badge";
-import { EXAMPLE_CUSTOMERS, EXAMPLE_PLAN_PENCE, formatPounds, yearlyPence } from "@/lib/earnings";
 import { findClaimCode, pasteClaimCode } from "@/lib/clipboard";
 import { installClaimCode } from "@/lib/install-claim";
 
@@ -145,19 +144,18 @@ export default function Welcome() {
   // treats any .current read outside an effect/handler as unsafe.
   const [brandAnim] = useState(() => new Animated.Value(0));
   const [heroAnim] = useState(() => new Animated.Value(0));
-  const [proofAnim] = useState(() => new Animated.Value(0));
   const [ctaAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (reduceMotion) {
-      [brandAnim, heroAnim, proofAnim, ctaAnim].forEach((v) => v.setValue(1));
+      [brandAnim, heroAnim, ctaAnim].forEach((v) => v.setValue(1));
       return;
     }
-    const stagger = [brandAnim, heroAnim, proofAnim, ctaAnim].map((v) =>
+    const stagger = [brandAnim, heroAnim, ctaAnim].map((v) =>
       Animated.timing(v, { toValue: 1, duration: 260, useNativeDriver: true }),
     );
     Animated.stagger(80, stagger).start();
-  }, [reduceMotion, brandAnim, heroAnim, proofAnim, ctaAnim]);
+  }, [reduceMotion, brandAnim, heroAnim, ctaAnim]);
 
   const fadeRise = (v: Animated.Value) => ({
     opacity: v,
@@ -275,41 +273,18 @@ export default function Welcome() {
               </>
             ) : (
               <>
-                {/* Green is money-only (Part 2.1) — "every month" is the money
-                    promise here, same accent as the £9.60 keep-line below. */}
-                {/* 4 Oct notes 3.1 — the green words a clear step up (≈54 vs 48). */}
+                {/* Build Review 30 Nov (Matt's 16 Nov front-screen notes): white,
+                    not green — the headline isn't a £ figure. Logo + tagline,
+                    headline + the 80% / Fridays line, then the code box; the
+                    earnings example lives in How it works now. */}
                 <Text className="text-[27px] font-extrabold leading-[33px] tracking-tight text-white">
-                  Your customers,{"\n"}paying you{" "}
-                  <Text className="text-[30px] text-copper">every month.</Text>
+                  Your customers,{"\n"}paying you every month.
                 </Text>
                 <Text className="mt-3 text-[15px] leading-[21px] text-white/85">
                   {/* Member pack cover letter v7.1's key message, word for word. */}
                   {"No selling needed. Pick why you were there, hand the customer your phone, and the app does the selling for you."} We collect the Direct Debit, you keep 80%, paid every Friday.
                   {referrerName ? `\n\n${referrerName} recommended TradeSura.` : ""}
                 </Text>
-                {/* 4 Oct notes 3.4 — the figure comes from lib/earnings.ts
-                    (a config value), never a typed string. */}
-                <View className="mt-3">
-                  <Text className="text-[13px] font-medium text-white/85">What you could earn:</Text>
-                  <Text className="mt-0.5 text-[16px] font-semibold text-white">
-                    Just {EXAMPLE_CUSTOMERS} customers at £{EXAMPLE_PLAN_PENCE / 100} a month ={" "}
-                    <Text className="font-bold text-copper">
-                      {formatPounds(yearlyPence(EXAMPLE_CUSTOMERS))}
-                    </Text>{" "}
-                    a year
-                  </Text>
-                  <Text className="mt-0.5 text-[13px] text-white/60">
-                    Example only. You set your own price.
-                  </Text>
-                </View>
-                {/* 3.6 */}
-                <View className="mt-3 flex-row items-start gap-1.5">
-                  <Icon name="importBook" size={15} color="#5FA3F0" weight="semibold" />
-                  <Text className="shrink text-[13.5px] leading-[19px] text-white/85">
-                    <Text className="font-semibold text-white">Already got customers?</Text> Import
-                    your book and offer them all in one tap.
-                  </Text>
-                </View>
               </>
             )}
           </Animated.View>
@@ -367,34 +342,6 @@ export default function Welcome() {
             </View>
           )}
 
-          {/* 4 Oct notes 3.7 — a real (ghost) button, above the proof chips. */}
-          <Pressable
-            onPress={() => router.push({ pathname: "/how-it-works", params: signUpParams })}
-            className="mb-2.5 min-h-11 flex-row items-center justify-center gap-2 rounded-2xl border-[1.5px] border-white/40 py-3"
-            accessibilityRole="button"
-          >
-            <Icon name="info" size={16} color="#ffffff" weight="semibold" />
-            <Text className="text-[14px] font-semibold text-white">See how it works</Text>
-          </Pressable>
-
-          <Animated.View style={[fadeRise(proofAnim), { flexDirection: "row", gap: 10, marginBottom: 12 }]}>
-            {[
-              ["Free", "account"],
-              ["80%", "you keep"],
-              ["Fridays", "paid out"],
-            ].map(([big, small]) => (
-              <View
-                key={big}
-                className="flex-1 items-center rounded-xl border border-white/15 bg-white/[0.08] py-2.5"
-              >
-                <Text className="text-[15px] font-bold text-white">{big}</Text>
-                <Text className="mt-0.5 tabular-nums text-[13px] uppercase tracking-wider text-night-muted">
-                  {small}
-                </Text>
-              </View>
-            ))}
-          </Animated.View>
-
           <Animated.View style={fadeRise(ctaAnim)}>
             {/* 29 Sept review — primary is always "Start now", never swapped
                 for returning devices; signing in is the secondary. */}
@@ -410,20 +357,31 @@ export default function Welcome() {
             <Text className="mt-1.5 text-center text-[13px] text-white/75">
               Takes 2 minutes · No card required
             </Text>
-            <Pressable
-              onPress={goSignIn}
-              className="mt-2.5 min-h-11 items-center justify-center rounded-2xl border-[1.5px] border-white/55 py-3.5"
-            >
-              <Text className="text-[14px] font-semibold text-white">I already have an account</Text>
-            </Pressable>
-            <Text className="mt-3 text-center tabular-nums text-[13px] uppercase tracking-wider text-night-muted">
-              Verified members only
-            </Text>
-            {/* Build Review 3 §3 — the official badge, never typed text.
-                Outline-only white vector (not the boxed pill), so it still
-                doesn't read as a third button (4 Oct notes 3.10). */}
-            <View className="mb-1 mt-2 items-center">
-              <PoweredByStripe width={116} />
+            {/* Build Review 30 Nov — text links, not more buttons: Start now
+                stays the one button under the code box. */}
+            <View className="mt-3 flex-row items-center justify-center gap-5">
+              <Pressable
+                onPress={goSignIn}
+                hitSlop={8}
+                className="min-h-11 justify-center"
+                accessibilityRole="link"
+              >
+                <Text className="text-[14px] font-semibold text-white underline">I already have an account</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.push({ pathname: "/how-it-works", params: signUpParams })}
+                hitSlop={8}
+                className="min-h-11 justify-center"
+                accessibilityRole="link"
+              >
+                <Text className="text-[14px] font-semibold text-brand-blue-lift">See how it works</Text>
+              </Pressable>
+            </View>
+            {/* Small, at the very bottom. */}
+            <View className="mb-1 mt-3 items-center gap-1.5">
+              <Text className="text-center text-[13px] text-night-muted">Become a Verified Member</Text>
+              {/* Build Review 3 §3 — the official badge, never typed text. */}
+              <PoweredByStripe width={96} />
             </View>
           </Animated.View>
         </ScrollView>

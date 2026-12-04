@@ -123,7 +123,8 @@ export default function HomePage() {
             </div>
             <p className="hero-fade text-lg font-semibold text-flame sm:text-xl">Your trade. On plan.</p>
             <h1 className="hero-fade max-w-2xl text-3xl font-bold leading-tight sm:text-5xl">
-              Your customers, paying you <span className="text-ok">every month.</span>
+              {/* White, not green: green is £ figures only (Build Review 30 Nov). */}
+              Your customers, paying you every month.
             </h1>
             <p className="hero-fade max-w-md text-sm text-muted sm:text-base">
               Build your own care plans, offer them at the end of the job, and get paid by
