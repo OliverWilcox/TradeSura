@@ -1160,7 +1160,7 @@ export default function SignUp() {
       try {
         await storeCard(card.photo, cardBack.photo);
       } catch (e) {
-        const message = e instanceof ApiError ? e.message : "Upload failed — tap the photo to try again.";
+        const message = `${e instanceof ApiError ? e.message : "Upload failed — tap the photo to try again."} Or tap “Skip for now” and add it later.`;
         const onBack = e instanceof ApiError && (e.body as { field?: string } | undefined)?.field === "back";
         fail(onBack ? { gasSafeCardBack: message } : { gasSafeCard: message });
         return;
@@ -1174,12 +1174,32 @@ export default function SignUp() {
   // "I'll add my ID photo later" (step 2 item 10): the account is still
   // created, the badge stays pending, and the offer gate holds until a
   // reviewer has the photo.
+  // Build Review 30 Nov, fix 3: the card is optional at sign-up. A card the
+  // reader wrongly flags must never cost the sign-up, so the skip works from
+  // any state (flagged, failed upload, half done) and drops the photos: the
+  // card is added later from Getting started, where the same checks run.
   function skipCard() {
     if (fail({ gasSafeNo: checkGasSafeNo(gasSafeNo), gasSafeRegistrationNo: checkRegistrationNo(gasSafeRegistrationNo) })) return;
     setCard({ phase: "empty" });
     setCardToken(null);
+    setCardRead(null);
     setCardBack({ phase: "empty" });
+    setCardBackProblem(null);
+    setCardExpiry("");
     goToStep(3);
+  }
+
+  // A photo the server turns away (e.g. a format it can't read) says why and
+  // offers the skip, instead of a bare "Upload failed" on every retry.
+  async function uploadCardOrSay(photo: IdPhoto) {
+    try {
+      await uploadCard(photo);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 400) {
+        fail({ gasSafeCard: `${e.message} Or tap “Skip for now” and add it later.` });
+      }
+      throw e;
+    }
   }
 
   function toggleInterest(code: string) {
@@ -1809,7 +1829,7 @@ export default function SignUp() {
                       <IdCardPicker
                         value={card}
                         onChange={onCardChange}
-                        upload={uploadCard}
+                        upload={uploadCardOrSay}
                         error={errors.gasSafeCard}
                       />
                       <FieldError>{errors.gasSafeCard}</FieldError>
@@ -1827,6 +1847,13 @@ export default function SignUp() {
                           <Text className="mt-2 text-[13px] leading-[18px] text-white/60">
                             Sure it&apos;s right? Carry on and we&apos;ll check it by hand.
                           </Text>
+                          <Pressable
+                            onPress={skipCard}
+                            className="mt-2.5 min-h-[44px] items-center justify-center rounded-xl border-[1.5px] border-white/45"
+                            accessibilityRole="button"
+                          >
+                            <Text className="text-[14.5px] font-semibold text-white">Skip for now — add my card later</Text>
+                          </Pressable>
                         </View>
                       )}
                       {card.phase === "added" && cardRead?.reading && !cardWarning && (
@@ -1898,12 +1925,17 @@ export default function SignUp() {
 
                   <PrimaryButton label="Continue" onPress={continueStep2} busy={step2Busy} />
                   {/* Skipped cards come back on Getting started and Home as "Photo needed · Add photo". */}
-                  <Pressable onPress={skipCard} className="mt-2 items-center py-2.5" accessibilityRole="button">
-                    <Text className="text-[14px] font-semibold text-white/80">Skip for now</Text>
-                    <Text className="mt-1 px-6 text-center text-[13px] leading-[19px] text-white/60">
-                      Add your card later from Getting started. You can still build your plans.
-                    </Text>
+                  {/* A real button, not faint text: the card is optional at sign-up (Build Review 30 Nov). */}
+                  <Pressable
+                    onPress={skipCard}
+                    className="mt-2.5 min-h-[50px] items-center justify-center rounded-xl border-[1.5px] border-white/45"
+                    accessibilityRole="button"
+                  >
+                    <Text className="text-[15px] font-semibold text-white">Skip for now</Text>
                   </Pressable>
+                  <Text className="mt-1.5 px-6 text-center text-[13px] leading-[19px] text-white/60">
+                    Add your card later from Getting started. You can still build your plans.
+                  </Text>
                 </>
               )}
 

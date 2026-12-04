@@ -1,5 +1,6 @@
 import { View, Text, Pressable, Image, ActivityIndicator, Linking } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { Icon } from "@/components/icon";
 
 // The Gas Safe ID photo panel (30 Sept build notes, step 2 items 2–9): one
@@ -9,6 +10,30 @@ import { Icon } from "@/components/icon";
 // survives the sign-up wizard switching steps.
 
 export type IdPhoto = { uri: string; base64: string; mimeType: string };
+
+// Build Review 30 Nov, fix 4 — every card photo leaves the phone as a JPEG
+// no bigger than 2000px on its long side. An iPhone library photo can be HEIC
+// (labelled image/heic even when the picker re-encodes it), and a 24–48MP
+// photo, or both sides together, passed the 3 MB limit and came back as a
+// 400. A card only needs to be legible: 2000px keeps the small print sharp
+// and lands well under 1 MB.
+const MAX_SIDE = 2000;
+
+async function asCardJpeg(asset: ImagePicker.ImagePickerAsset): Promise<IdPhoto | null> {
+  try {
+    const ctx = ImageManipulator.manipulate(asset.uri);
+    const long = Math.max(asset.width ?? 0, asset.height ?? 0);
+    if (long > MAX_SIDE) {
+      ctx.resize((asset.width ?? 0) >= (asset.height ?? 0) ? { width: MAX_SIDE } : { height: MAX_SIDE });
+    }
+    const image = await ctx.renderAsync();
+    const out = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
+    if (!out.base64) return null;
+    return { uri: out.uri, base64: out.base64, mimeType: "image/jpeg" };
+  } catch {
+    return null;
+  }
+}
 
 export type IdCardState =
   | { phase: "empty" }
@@ -49,17 +74,24 @@ export function IdCardPicker({
     }
     // Low quality on purpose: a 12MP phone photo at full quality blows past
     // the API's request-size limit, and a card only needs to be legible.
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.35, base64: true };
+    // `Compatible` asks iOS for a JPEG rather than the HEIC original.
+    const opts: ImagePicker.ImagePickerOptions = {
+      mediaTypes: ["images"],
+      quality: 0.35,
+      base64: true,
+      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+    };
     const result =
       source === "camera"
         ? await ImagePicker.launchCameraAsync(opts)
         : await ImagePicker.launchImageLibraryAsync(opts);
     const asset = result.canceled ? null : result.assets[0];
-    if (!asset?.base64) return;
-    onChange({
-      phase: "preview",
-      photo: { uri: asset.uri, base64: asset.base64, mimeType: asset.mimeType ?? "image/jpeg" },
-    });
+    if (!asset) return;
+    const photo =
+      (await asCardJpeg(asset)) ??
+      (asset.base64 ? { uri: asset.uri, base64: asset.base64, mimeType: asset.mimeType ?? "image/jpeg" } : null);
+    if (!photo) return;
+    onChange({ phase: "preview", photo });
   }
 
   async function use(photo: IdPhoto) {
