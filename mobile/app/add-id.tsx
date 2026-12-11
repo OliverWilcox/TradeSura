@@ -7,6 +7,7 @@ import { cardExpiryOf } from "@/lib/validate";
 import { useAuth } from "@/lib/auth-context";
 import { AppHeader } from "@/components/ui";
 import { IdCardPicker, type IdCardState } from "@/components/id-card-picker";
+import { AmbientCardGlow, GasSafeCardHeroSvg } from "@/components/smart-illustrations";
 
 // For engineers who tapped "I'll add my ID photo later" at signup (30 Sept
 // build notes, step 2 item 10) — reached from the dashboard strip "Add your
@@ -27,6 +28,9 @@ export default function AddId() {
         <AppHeader title={me?.gasSafeVerifiedAt ? "Your Gas Safe ID" : "Add your Gas Safe ID"} />
       </SafeAreaView>
       <ScrollView className="flex-1" contentContainerClassName="px-4 pb-10 pt-5 w-full max-w-content self-center md:pt-8">
+        <View className="mb-3">
+          <GasSafeCardHeroSvg />
+        </View>
         <Text className="text-[15px] leading-[21px] text-white/85">
           We check every member&apos;s registration, usually within 24 hours. Your Verified Member
           badge goes live once we have a photo of your card.
@@ -34,7 +38,8 @@ export default function AddId() {
         {/* Review 4 — the number they already gave at sign-up, so they can
             check the card matches it. */}
         {me?.gasSafeNo && (
-          <View className="mt-4 flex-row items-center justify-between rounded-2xl border border-line-strong px-4 py-3">
+          <View className="mt-4 flex-row items-center justify-between overflow-hidden rounded-2xl border border-line-strong px-4 py-3">
+            <AmbientCardGlow id="gas-safe-no" primary="#5FA3F0" secondary="#3DD68C" intensity={0.14} />
             <Text className="text-[14px] text-muted">{/^\d{7}$/.test(me.gasSafeNo) ? "Licence number" : "Business registration number"}</Text>
             <Text className="tabular-nums text-[16px] font-semibold text-ink">{me.gasSafeNo}</Text>
           </View>

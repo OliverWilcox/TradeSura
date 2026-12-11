@@ -31,12 +31,14 @@ const SIGN_IN_STOPS: [string, string][] = [
 
 export function AuthBackdrop({ fadeToNavy = false }: { fadeToNavy?: boolean }) {
   const { width, height } = useWindowDimensions();
-  const h = width * RATIO;
+  // Always cover the full viewport height (never drop down from the top on tall/narrow screens).
+  const h = Math.max(height, width * RATIO);
+  const w = h / RATIO;
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
       <Image
         source={BG}
-        style={{ position: "absolute", left: 0, width, height: h, top: height - h }}
+        style={{ position: "absolute", left: (width - w) / 2, width: w, height: h, top: height - h }}
       />
       {/* Scrim only behind the headline and copy (W0 changes, 30 Sept:
           "keep the darker gradient only behind the headline") — the upper

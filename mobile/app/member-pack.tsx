@@ -6,6 +6,7 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { AppHeader, Card, Button, Tick } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icon";
+import { AmbientCardGlow, MemberPackIllustration } from "@/components/smart-illustrations";
 import { MEMBER_PACK } from "@/lib/member-pack";
 
 // Getting started · "Member pack" — posted once the Gas Safe badge goes live.
@@ -103,16 +104,20 @@ export default function MemberPack() {
         <AppHeader title="Member pack" />
       </SafeAreaView>
       <ScrollView contentContainerClassName="gap-3 px-4 pb-10 pt-4 w-full max-w-content self-center md:pt-8">
-        <View>
-          <Text className="text-[22px] font-bold text-ink">Your free member pack</Text>
-          <Text className="mt-1.5 text-[14.5px] leading-[21px] text-muted">
-            Everything you need to show customers you&apos;re a Verified Member. It posts when your Gas Safe badge
-            goes live.
-          </Text>
+        <View className="flex-row items-start justify-between gap-3">
+          <View className="flex-1">
+            <Text className="text-[22px] font-bold text-ink">Your free member pack</Text>
+            <Text className="mt-1.5 text-[14.5px] leading-[21px] text-muted">
+              Everything you need to show customers you&apos;re a Verified Member. It posts when your Gas Safe badge
+              goes live.
+            </Text>
+          </View>
+          <MemberPackIllustration size={52} />
         </View>
 
         {stage !== "address" && (
-          <Card className={status[stage].amber ? "border-warn bg-warn-tint" : undefined}>
+          <Card className={`overflow-hidden ${status[stage].amber ? "border-warn bg-warn-tint" : ""}`}>
+            {!status[stage].amber && <AmbientCardGlow id="pack-status" primary="#5FA3F0" secondary="#3DD68C" intensity={0.14} />}
             <View className="flex-row items-center gap-2">
               {stage === "waiting" ? <Icon name="pending" size={16} color="#F2B84B" /> : <Tick size={14} />}
               <Text className={`text-[15px] font-semibold ${status[stage].amber ? "text-warn" : "text-ink"}`}>

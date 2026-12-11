@@ -10,6 +10,7 @@ import { AppHeader, Button, OpeningStripe } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icon";
 import { StripeBadge } from "@/components/stripe-badge";
 import { PayoutTimeline } from "@/components/payout-timeline";
+import { AmbientCardGlow, FridayPayoutHeroSvg } from "@/components/smart-illustrations";
 import { useSetupExit } from "@/lib/setup-exit";
 import { StripeOnboarding, embeddedOnboardingAvailable } from "@/components/stripe-onboarding";
 
@@ -17,9 +18,18 @@ import { StripeOnboarding, embeddedOnboardingAvailable } from "@/components/stri
 // expectations before handing over to Stripe's hosted onboarding: how the
 // money flows, why Stripe asks questions, and what to have ready.
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  children,
+  glowId,
+}: {
+  title: string;
+  children: ReactNode;
+  glowId?: string;
+}) {
   return (
-    <View className="rounded-2xl border border-line-strong p-4">
+    <View className="overflow-hidden rounded-2xl border border-line-strong p-4">
+      {glowId && <AmbientCardGlow id={glowId} primary="#3DD68C" secondary="#5FA3F0" intensity={0.14} />}
       <Text className="mb-2.5 text-[13px] font-bold uppercase tracking-[0.1em] text-flame">{title}</Text>
       {children}
     </View>
@@ -126,26 +136,12 @@ export default function GetPaid() {
         <AppHeader title="Getting started · Get paid" />
       </SafeAreaView>
       <ScrollView contentContainerClassName="gap-3 px-4 pb-8 pt-5 w-full max-w-content self-center md:pt-8">
-        <View className="flex-row items-center justify-center gap-6 py-3">
-          {/* A Direct Debit set up on the customer's phone — a tick, not contactless. */}
-          <View
-            className="h-24 w-16 items-center justify-center gap-1 rounded-2xl border-2 border-white/80"
-            accessibilityLabel="Direct Debit set up on the customer's phone"
-          >
-            <Icon name="verified" size={28} color="#3dd68c" />
-            <Text className="text-[13px] font-bold tracking-[0.06em] text-ink">DD</Text>
-          </View>
-          <Icon name="chevron" size={26} color="#c9d6e6" />
-          <View className="items-center justify-center">
-            <Icon name="bank" size={64} color="#c9d6e6" />
-            <View className="absolute -bottom-1 -right-3 h-9 w-9 items-center justify-center rounded-full bg-ok">
-              <Icon name="pound" size={18} color="#0f2140" weight="bold" />
-            </View>
-          </View>
+        <View className="py-2">
+          <FridayPayoutHeroSvg />
         </View>
         <Text className="text-[28px] font-extrabold text-ink">Get paid every Friday</Text>
 
-        <Section title="How your money flows">
+        <Section title="How your money flows" glowId="get-paid-flow">
           <FlowRow icon="calendar" n={1}>
             Your customer pays monthly by Direct Debit
           </FlowRow>

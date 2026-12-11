@@ -97,10 +97,10 @@ function LeadForm({ town, startedAt }: { town: string; startedAt: number }) {
       }}
     >
       <input className={field} placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={80} required />
-      <input className={field} placeholder="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" inputMode="tel" maxLength={30} />
-      <input className={field} placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" autoCapitalize="none" autoCorrect="off" maxLength={200} />
+      <input className={field} placeholder="Phone number (e.g. 07700 900123)" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" inputMode="tel" maxLength={30} />
+      <input className={field} placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" autoCapitalize="none" autoCorrect="off" maxLength={200} />
       <p className="text-[11px] text-faint -mt-1">A phone number or email, so they can get back to you.</p>
-      <input className={field} placeholder="Postcode" value={postcode} onChange={(e) => setPostcode(e.target.value)} autoComplete="postal-code" autoCapitalize="characters" maxLength={10} required />
+      <input className={field} placeholder="Postcode (e.g. SW1A 1AA)" value={postcode} onChange={(e) => setPostcode(e.target.value)} autoComplete="postal-code" autoCapitalize="characters" maxLength={10} required />
       <textarea
         className={`${field} min-h-[100px]`}
         placeholder="What do you need? e.g. a boiler service before winter"

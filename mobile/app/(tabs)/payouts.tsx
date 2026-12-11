@@ -9,6 +9,7 @@ import { api, apiText, ApiError, getHasSeenFirstPayout, setHasSeenFirstPayout } 
 import { AppHeader, Card, Micro, Pill, RowLine, Button } from "@/components/ui";
 import { Columns } from "@/components/columns";
 import { RingProgress, payoutWeekProgress } from "@/components/ring-progress";
+import { AmbientCardGlow, PayoutsReadyIllustration } from "@/components/smart-illustrations";
 import { Icon } from "@/components/icon";
 import { PayoutTimeline } from "@/components/payout-timeline";
 import { Skeleton, Bone, TextBone, RowBone } from "@/components/skeleton";
@@ -253,14 +254,13 @@ export default function Payouts() {
                 drawing in the payout week's progress (see
                 components/ring-progress.tsx for the LAW exception this is
                 built under). */}
-            <Card variant="hero">
+            <Card variant="hero" className="overflow-hidden">
+              <AmbientCardGlow id="payouts-hero" primary="#3DD68C" secondary="#5FA3F0" intensity={0.22} />
               <View className="flex-row items-center gap-3">
                 {/* Before the first payout an empty ring read as a broken loader
-                    (QA 26 Nov), so it shows the payouts icon until money moves. */}
+                    (QA 26 Nov), so it shows the animated £ orbital ring until money moves. */}
                 {data.count === 0 ? (
-                  <View className="h-11 w-11 items-center justify-center rounded-full bg-flame-tint">
-                    <Icon name="payouts" size={22} color="#5fa3f0" />
-                  </View>
+                  <PayoutsReadyIllustration size={48} />
                 ) : (
                   <RingProgress size={44} progress={payoutWeekProgress()} />
                 )}

@@ -16,7 +16,7 @@ export function checkRequired(v: string, what: string): string | null {
 
 export function checkUkMobile(v: string): string | null {
   if (!v.trim()) return "Enter your mobile number.";
-  return normaliseUkMobile(v) ? null : "Enter a UK mobile number, like 07123 456789.";
+  return normaliseUkMobile(v) ? null : "Enter a UK mobile number, like 07700 900123.";
 }
 
 export function checkEmail(v: string): string | null {

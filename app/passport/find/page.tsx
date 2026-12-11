@@ -48,7 +48,7 @@ export default async function FindPassportPage({
         </p>
         <form method="get" className="space-y-2.5 mt-3">
           <input name="line1" defaultValue={line1} placeholder="First line, e.g. 12 Oak Road" className={input} required />
-          <input name="postcode" defaultValue={postcode} placeholder="Postcode" className={input} required />
+          <input name="postcode" defaultValue={postcode} placeholder="Postcode (e.g. SW1A 1AA)" className={input} required />
           <button type="submit" className={btnClass()}>
             Search
           </button>

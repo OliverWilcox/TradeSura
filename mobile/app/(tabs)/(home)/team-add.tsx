@@ -122,16 +122,30 @@ export default function TeamAdd() {
       </SafeAreaView>
       <ScrollView className="flex-1" contentContainerClassName="gap-2.5 px-4 pb-10 pt-4 w-full max-w-content self-center md:pt-8" keyboardShouldPersistTaps="handled">
         <Card>
-          {field("First name", "firstName", firstName, setFirstName, { autoCapitalize: "words" })}
-          {field("Last name", "lastName", lastName, setLastName, { autoCapitalize: "words" })}
+          {field("First name", "firstName", firstName, setFirstName, {
+            placeholder: "Their first name",
+            autoCapitalize: "words",
+          })}
+          {field("Last name", "lastName", lastName, setLastName, {
+            placeholder: "Their last name",
+            autoCapitalize: "words",
+          })}
           {field("Email — they sign in with this", "email", email, setEmail, {
+            placeholder: "e.g. name@example.com",
             keyboardType: "email-address",
             autoCapitalize: "none",
             autoCorrect: false,
             autoComplete: "off",
           })}
-          {field("Mobile (optional)", "phone", phone, setPhone, { keyboardType: "phone-pad", autoComplete: "off" })}
-          {field("Their licence number", "gasSafeNo", gasSafeNo, setGasSafeNo, { keyboardType: "number-pad" })}
+          {field("Mobile (optional)", "phone", phone, setPhone, {
+            placeholder: "e.g. 07700 900123",
+            keyboardType: "phone-pad",
+            autoComplete: "off",
+          })}
+          {field("Their licence number", "gasSafeNo", gasSafeNo, setGasSafeNo, {
+            placeholder: "e.g. 1234567",
+            keyboardType: "number-pad",
+          })}
         </Card>
 
         <Card>

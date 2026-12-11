@@ -18,7 +18,13 @@ import { Icon } from "@/components/icon";
 import { useAuth } from "@/lib/auth-context";
 import { CustomerPlanCard, CustomerPlanPeek, type PlanLine } from "@/components/plan-card";
 import { CenteredSpinner } from "@/components/skeleton";
-import { Slider } from "@/components/slider";
+import {
+  AmbientCardGlow,
+  AnimatedStepBar,
+  GrowthStepsCardSvg,
+  InteractiveEarningsSlider,
+  PlanShieldCardSvg,
+} from "@/components/smart-illustrations";
 import { StripeBadge } from "@/components/stripe-badge";
 import { Toggle } from "@/components/toggle";
 
@@ -251,6 +257,8 @@ export default function PlanWizard() {
         .catch(() => {});
     }, [load]),
   );
+
+  const [sliderDragging, setSliderDragging] = useState(false);
 
   const byCode = useMemo(() => new Map(templates.map((t) => [t.code, t])), [templates]);
   const selectedTemplates = useMemo(
@@ -716,15 +724,14 @@ export default function PlanWizard() {
         </View>
         {!isEdit && (
           <View className="mb-1 w-full max-w-content self-center px-4">
-            <View className="h-1.5 overflow-hidden rounded-full bg-line-strong">
-              <View className="h-full rounded-full bg-flame" style={{ width: `${(step / 4) * 100}%` }} />
-            </View>
+            <AnimatedStepBar step={step} total={4} />
           </View>
         )}
       </SafeAreaView>
 
       <ScrollView
         ref={scrollRef}
+        scrollEnabled={!sliderDragging}
         className="flex-1"
         contentContainerClassName="gap-3 px-4 pb-8 pt-4 w-full max-w-content self-center md:pt-8"
         keyboardShouldPersistTaps="handled"
@@ -741,12 +748,15 @@ export default function PlanWizard() {
         {/* Step 1 — What's included */}
         {step === 1 && (
           <>
-            <View>
-              <Text className="text-[22px] font-bold text-ink">Build your care plan</Text>
-              <Text className="mt-1.5 text-[14.5px] leading-[21px] text-muted">
-                Pick what&apos;s included, set your price, then name it. We recommend offering 3
-                plans: most customers pick the middle one.
-              </Text>
+            <View className="flex-row items-start justify-between gap-3">
+              <View className="flex-1">
+                <Text className="text-[22px] font-bold text-ink">Build your care plan</Text>
+                <Text className="mt-1.5 text-[14.5px] leading-[21px] text-muted">
+                  Pick what&apos;s included, set your price, then name it. We recommend offering 3
+                  plans: most customers pick the middle one.
+                </Text>
+              </View>
+              <PlanShieldCardSvg size={48} />
             </View>
 
             {presets.length > 0 && (
@@ -1013,16 +1023,23 @@ export default function PlanWizard() {
             </Card>
 
             {priceSet && (
-            <Card>
-              <SectionTitle>What you could earn</SectionTitle>
-              <Slider
+            <Card className="overflow-hidden">
+              <AmbientCardGlow id="wizard-earn" primary="#3DD68C" secondary="#5FA3F0" intensity={0.16} />
+              <View className="flex-row items-center justify-between">
+                <SectionTitle>What you could earn</SectionTitle>
+                <GrowthStepsCardSvg size={40} />
+              </View>
+              <InteractiveEarningsSlider
                 value={customers}
                 min={1}
                 max={50}
+                presets={[5, 10, 20, 40]}
+                milestones={[10, 20, 30, 40, 50]}
                 onChange={setCustomers}
+                onDragChange={setSliderDragging}
                 accessibilityLabel="Number of customers on this plan"
               />
-              <Text className="text-center text-[26px] font-extrabold text-ok">
+              <Text className="text-center text-[28px] font-extrabold text-ok">
                 {roundPounds(keep * 12 * customers)} a year
               </Text>
               <Text className="mt-0.5 text-center text-[13px] text-muted">

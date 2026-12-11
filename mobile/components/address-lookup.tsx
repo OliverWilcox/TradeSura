@@ -90,7 +90,7 @@ export function AddressLookupField({
         <TextInput
           value={value.postcode}
           onChangeText={(v) => onChange({ ...value, postcode: v.toUpperCase() })}
-          placeholder="Postcode"
+          placeholder="Postcode (e.g. SW1A 1AA)"
           placeholderTextColor="#6e86a3"
           autoCapitalize="characters"
           autoComplete="postal-code"
@@ -134,7 +134,7 @@ export function AddressLookupField({
       <TextInput
         value={value.line1}
         onChangeText={(v) => onChange({ ...value, line1: v })}
-        placeholder="Address line 1"
+        placeholder="Address line 1 (e.g. 12 Oak Road)"
         placeholderTextColor="#6e86a3"
         autoComplete="street-address"
         textContentType="fullStreetAddress"
@@ -143,7 +143,7 @@ export function AddressLookupField({
       <TextInput
         value={value.town}
         onChangeText={(v) => onChange({ ...value, town: v })}
-        placeholder="Town"
+        placeholder="Town or city"
         placeholderTextColor="#6e86a3"
         textContentType="addressCity"
         className={fieldCls}

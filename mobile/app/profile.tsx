@@ -45,11 +45,11 @@ const MAX_PHOTOS = 4;
 function checkUkPhone(v: string): string | null {
   const s = v.trim();
   if (!s) return null;
-  if (!/^\+?[\d\s]+$/.test(s)) return "Enter a UK phone number using digits only, like 07123 456789.";
+  if (!/^\+?[\d\s]+$/.test(s)) return "Enter a UK phone number using digits only, like 07700 900123.";
   const digits = s.replace(/\D/g, "");
   const national = s.startsWith("+") ? (digits.startsWith("44") ? digits.slice(2) : "") : digits.replace(/^0/, "");
   if (national.length < 9 || national.length > 10 || (!s.startsWith("+") && !digits.startsWith("0"))) {
-    return "Enter a full UK phone number, like 07123 456789.";
+    return "Enter a full UK phone number, like 07700 900123.";
   }
   return null;
 }

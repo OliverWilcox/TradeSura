@@ -264,11 +264,11 @@ export function PublicSignup({
       {mode !== "closed" && (
       <div ref={joinRef} className="flex flex-col gap-3.5 scroll-mt-4">
       <div className="grid grid-cols-2 gap-2">
-        <input ref={firstNameRef} className={input} placeholder="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-        <input className={input} placeholder="Last name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+        <input ref={firstNameRef} className={input} placeholder="First name" autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+        <input className={input} placeholder="Last name" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
       </div>
-      <input className={input} placeholder="Mobile number" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-      <input className={input} placeholder="Email (for your plan document)" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <input className={input} placeholder="Mobile number (e.g. 07700 900123)" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+      <input className={input} placeholder="Email address (for your plan document)" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
 
       {selected && (
         <BillingChoice

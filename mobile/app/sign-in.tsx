@@ -282,7 +282,7 @@ export default function SignIn() {
                   autoComplete={smsMode ? "tel" : "email"}
                   textContentType={smsMode ? "telephoneNumber" : "emailAddress"}
                   keyboardType={smsMode ? "phone-pad" : "email-address"}
-                  placeholder={smsMode ? "07700 900123" : "you@example.com"}
+                  placeholder={smsMode ? "e.g. 07700 900123" : "e.g. name@example.com"}
                   placeholderTextColor="#9fb6d0"
                   className={`min-h-[58px] rounded-2xl border-[1.5px] bg-[#081321]/90 px-4 text-[17px] text-white ${error ? "border-danger" : focused ? "border-brand-blue" : "border-white/40"}`}
                 />

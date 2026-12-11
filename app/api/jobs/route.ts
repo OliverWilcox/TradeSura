@@ -10,19 +10,26 @@ export async function GET() {
   const engineerId = actor.businessId;
   const addedById = actor.role === "staff" ? actor.actorId : undefined;
 
-  const due = await dueServices(engineerId, { addedById });
   const now = new Date();
+  const [due, pastAppliances] = await Promise.all([
+    dueServices(engineerId, { addedById }),
+    prisma.appliance.findMany({
+      where: {
+        lastServicedAt: { not: null, lt: now },
+        property: { customer: { engineerId, ...(addedById ? { addedById } : {}) } },
+      },
+      select: {
+        id: true,
+        make: true,
+        model: true,
+        lastServicedAt: true,
+        property: { select: { customer: { select: { firstName: true, lastName: true } } } },
+      },
+      orderBy: { lastServicedAt: "desc" },
+    }),
+  ]);
   const upcoming = due.filter((d) => d.dueDate >= now);
   const overdue = due.filter((d) => d.dueDate < now);
-
-  const pastAppliances = await prisma.appliance.findMany({
-    where: {
-      lastServicedAt: { not: null, lt: now },
-      property: { customer: { engineerId, ...(addedById ? { addedById } : {}) } },
-    },
-    include: { property: { include: { customer: true } } },
-    orderBy: { lastServicedAt: "desc" },
-  });
 
   return NextResponse.json({
     upcoming: upcoming.map((d) => ({ ...d, dueDate: d.dueDate.toISOString() })),

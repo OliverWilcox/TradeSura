@@ -143,8 +143,8 @@ function MessageForm({
     >
       <p className="text-sm font-semibold">Message {brand}</p>
       <input className={field} placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={80} required />
-      <input className={field} placeholder="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" inputMode="tel" maxLength={30} />
-      <input className={field} placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" maxLength={200} />
+      <input className={field} placeholder="Phone number (e.g. 07700 900123)" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" inputMode="tel" maxLength={30} />
+      <input className={field} placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" maxLength={200} />
       <p className="text-[11px] text-faint -mt-1">A phone number or email, so they can reply.</p>
       <textarea
         className={`${field} min-h-[110px]`}

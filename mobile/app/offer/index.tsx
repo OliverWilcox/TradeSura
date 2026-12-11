@@ -539,6 +539,9 @@ export default function OfferStart() {
                       <TextInput
                         placeholder="First name"
                         placeholderTextColor="#6e86a3"
+                        autoCapitalize="words"
+                        autoComplete="given-name"
+                        textContentType="givenName"
                         value={form.firstName}
                         onChangeText={(v) => setField("firstName", v)}
                         className={`${inputCls} ${errors.firstName ? "border-danger" : "border-line"}`}
@@ -549,6 +552,9 @@ export default function OfferStart() {
                       <TextInput
                         placeholder="Last name"
                         placeholderTextColor="#6e86a3"
+                        autoCapitalize="words"
+                        autoComplete="family-name"
+                        textContentType="familyName"
                         value={form.lastName}
                         onChangeText={(v) => setField("lastName", v)}
                         className={`${inputCls} ${errors.lastName ? "border-danger" : "border-line"}`}
@@ -558,9 +564,11 @@ export default function OfferStart() {
                   </View>
                   <View>
                     <TextInput
-                      placeholder="Mobile (07…)"
+                      placeholder="Mobile number (e.g. 07700 900123)"
                       placeholderTextColor="#6e86a3"
                       keyboardType="phone-pad"
+                      autoComplete="tel"
+                      textContentType="telephoneNumber"
                       value={form.phone}
                       onChangeText={(v) => setField("phone", v)}
                       className={`${inputCls} ${errors.phone ? "border-danger" : "border-line"}`}
@@ -569,11 +577,13 @@ export default function OfferStart() {
                   </View>
                   <View>
                     <TextInput
-                      placeholder="Email (for the plan document)"
+                      placeholder="Email address (for the plan document)"
                       placeholderTextColor="#6e86a3"
                       keyboardType="email-address"
                       autoCapitalize="none"
                       autoCorrect={false}
+                      autoComplete="email"
+                      textContentType="emailAddress"
                       value={form.email}
                       onChangeText={(v) => setField("email", v)}
                       className={`${inputCls} ${errors.email ? "border-danger" : "border-line"}`}
@@ -582,8 +592,10 @@ export default function OfferStart() {
                   </View>
                   <View className="flex-row gap-2">
                     <TextInput
-                      placeholder="Address line 1"
+                      placeholder="Address line 1 (e.g. 12 Oak Road)"
                       placeholderTextColor="#6e86a3"
+                      autoComplete="street-address"
+                      textContentType="fullStreetAddress"
                       value={form.addressLine1}
                       onChangeText={(v) => setField("addressLine1", v)}
                       className={`flex-1 ${inputCls} border-line`}

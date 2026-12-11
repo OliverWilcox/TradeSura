@@ -6,6 +6,7 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { offerLock } from "@/lib/offer-lock";
 import { AppHeader, Card, Micro, Pill, Button, ScreenTitle, SectionHeading } from "@/components/ui";
+import { RemindersEmptyIllustration } from "@/components/smart-illustrations";
 import { Skeleton, Bone, TextBone } from "@/components/skeleton";
 
 type DueItem = {
@@ -279,10 +280,13 @@ export default function Jobs() {
                 )}
               </View>
               {nextJobs.length === 0 ? (
-                <Text className="py-1 font-sans text-[13px] text-muted">
-                  Nothing coming up — jobs appear here from plan signups and the last-service
-                  column of your customer import.
-                </Text>
+                <View className="flex-row items-center gap-3 py-1.5">
+                  <RemindersEmptyIllustration size={58} />
+                  <Text className="flex-1 font-sans text-[13px] leading-[19px] text-muted">
+                    Nothing coming up — jobs appear here from plan signups and the last-service
+                    column of your customer import.
+                  </Text>
+                </View>
               ) : (
                 nextJobs.map((d, i) => (
                   <JobRow

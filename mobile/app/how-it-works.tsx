@@ -1,5 +1,6 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  Animated,
   View,
   Text,
   ScrollView,
@@ -14,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { AppHeader } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icon";
+import { AmbientCardGlow, InteractiveEarningsSlider } from "@/components/smart-illustrations";
 import { useAuth } from "@/lib/auth-context";
 import { MEMBER_PACK } from "@/lib/member-pack";
 import { EXAMPLE_CUSTOMERS, EXAMPLE_PLAN_PENCE, KEEP_PENCE_PER_CUSTOMER, formatPounds } from "@/lib/earnings";
@@ -127,42 +129,90 @@ function SectionLabel({ children }: { children: string }) {
   );
 }
 
-function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
+function Panel({
+  children,
+  className = "",
+  glowId,
+  glowTone,
+}: {
+  children: ReactNode;
+  className?: string;
+  glowId?: string;
+  glowTone?: "blue" | "emerald";
+}) {
   return (
-    <View className={`rounded-2xl border border-line-strong bg-paper p-4 ${className}`}>{children}</View>
+    <View className={`overflow-hidden rounded-2xl border border-line-strong bg-paper p-4 ${className}`}>
+      {glowId && (
+        <AmbientCardGlow
+          id={glowId}
+          primary={glowTone === "emerald" ? "#3DD68C" : "#5FA3F0"}
+          secondary={glowTone === "emerald" ? "#5FA3F0" : "#3DD68C"}
+          intensity={0.14}
+        />
+      )}
+      {children}
+    </View>
   );
 }
 
 function Carousel() {
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
+  const scrollX = useRef(new Animated.Value(0)).current;
   const GAP = 12;
   const PEEK = 28;
   // The page sits in the 560pt `max-w-content` column on iPad, so size the
   // cards off that column, not the whole window.
   const cardW = Math.min(width, 560) - 32 - PEEK;
+  const step = cardW + GAP;
 
-  function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
-    const i = Math.round(e.nativeEvent.contentOffset.x / (cardW + GAP));
-    setIndex(Math.max(0, Math.min(CARDS.length - 1, i)));
-  }
+  const onScroll = Animated.event(
+    [{ nativeEvent: { contentOffset: { x: scrollX } } }],
+    {
+      useNativeDriver: true,
+      listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+        const i = Math.round(e.nativeEvent.contentOffset.x / step);
+        setIndex(Math.max(0, Math.min(CARDS.length - 1, i)));
+      },
+    }
+  );
 
   return (
     <View>
-      <ScrollView
+      <Animated.ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        snapToInterval={cardW + GAP}
+        snapToInterval={step}
         decelerationRate="fast"
         onScroll={onScroll}
-        scrollEventThrottle={32}
+        scrollEventThrottle={16}
         className="-mx-4"
         contentContainerStyle={{ paddingHorizontal: 16, gap: GAP }}
       >
-        {CARDS.map((c, i) => (
-          <View
+        {CARDS.map((c, i) => {
+          const inputRange = [(i - 1) * step, i * step, (i + 1) * step];
+          const scale = scrollX.interpolate({
+            inputRange,
+            outputRange: [0.95, 1, 0.95],
+            extrapolate: "clamp",
+          });
+          const opacity = scrollX.interpolate({
+            inputRange,
+            outputRange: [0.72, 1, 0.72],
+            extrapolate: "clamp",
+          });
+          return (
+          <Animated.View
             key={c.title}
-            style={{ width: cardW, height: cardW / CARD_RATIO, overflow: "hidden", borderRadius: cardW * 0.06, backgroundColor: "transparent" }}
+            style={{
+              width: cardW,
+              height: cardW / CARD_RATIO,
+              overflow: "hidden",
+              borderRadius: cardW * 0.06,
+              backgroundColor: "transparent",
+              transform: [{ scale }],
+              opacity,
+            }}
             accessible
             accessibilityLabel={`Step ${i + 1} of ${CARDS.length}. ${c.title}. ${c.body}`}
           >
@@ -194,9 +244,10 @@ function Carousel() {
                 <View className="mt-4 flex-1 rounded-xl bg-white/[0.04]" />
               </View>
             )}
-          </View>
-        ))}
-      </ScrollView>
+          </Animated.View>
+          );
+        })}
+      </Animated.ScrollView>
 
       <View className="mt-3 flex-row items-center gap-3">
         <View className="flex-1 flex-row gap-1.5">
@@ -218,89 +269,42 @@ function Carousel() {
   );
 }
 
-// One continuous track, dragged or tapped anywhere along it. Hand-rolled on
-// the responder system — the app has no slider dependency and this doesn't
-// earn one.
-function CustomerSlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  const trackRef = useRef<View>(null);
-  const [track, setTrack] = useState({ x: 0, w: 1 });
-  const THUMB = 26;
-
-  function measure() {
-    trackRef.current?.measureInWindow((x, _y, w) => setTrack({ x, w: Math.max(1, w) }));
-  }
-
-  function fromPageX(pageX: number) {
-    const f = Math.max(0, Math.min(1, (pageX - track.x) / track.w));
-    const v = Math.round(SLIDER_MIN + f * (SLIDER_MAX - SLIDER_MIN));
-    if (v !== value) onChange(v);
-  }
-
-  const f = (value - SLIDER_MIN) / (SLIDER_MAX - SLIDER_MIN);
-
-  return (
-    <View
-      ref={trackRef}
-      onLayout={measure}
-      className="h-10 justify-center"
-      onStartShouldSetResponder={() => true}
-      onMoveShouldSetResponder={() => true}
-      onResponderTerminationRequest={() => false}
-      onResponderGrant={(e) => {
-        measure();
-        fromPageX(e.nativeEvent.pageX);
-      }}
-      onResponderMove={(e) => fromPageX(e.nativeEvent.pageX)}
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel="Number of customers"
-      accessibilityValue={{ min: SLIDER_MIN, max: SLIDER_MAX, now: value, text: `${value} customers` }}
-      accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-      onAccessibilityAction={(e) => {
-        const step = e.nativeEvent.actionName === "increment" ? 1 : -1;
-        onChange(Math.max(SLIDER_MIN, Math.min(SLIDER_MAX, value + step)));
-      }}
-    >
-      <View className="h-1.5 rounded-full bg-white/15">
-        <View className="h-full rounded-full" style={{ width: `${f * 100}%`, backgroundColor: BLUE }} />
-      </View>
-      <View
-        pointerEvents="none"
-        className="absolute rounded-full bg-white"
-        style={{
-          width: THUMB,
-          height: THUMB,
-          left: `${f * 100}%`,
-          marginLeft: -THUMB / 2,
-          shadowColor: "#000",
-          shadowOpacity: 0.3,
-          shadowRadius: 4,
-          shadowOffset: { width: 0, height: 2 },
-        }}
-      />
-    </View>
-  );
-}
-
-function Earnings() {
+function Earnings({ onDragChange }: { onDragChange?: (dragging: boolean) => void }) {
   const [customers, setCustomers] = useState(EXAMPLE_CUSTOMERS);
   const monthly = customers * KEEP_PENCE;
+  const pop = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.sequence([
+      Animated.spring(pop, { toValue: 1.05, friction: 6, tension: 260, useNativeDriver: true }),
+      Animated.spring(pop, { toValue: 1, friction: 7, tension: 180, useNativeDriver: true }),
+    ]).start();
+  }, [customers, pop]);
+
   return (
     <View>
-      <Panel>
+      <Panel glowId="hiw-earnings" glowTone="emerald">
         <SectionLabel>Your earnings</SectionLabel>
-        <Text className="text-center text-[15px] text-white">
+        <Text className="text-center text-[15px] font-semibold text-white">
           {customers} {customers === 1 ? "customer" : "customers"}
         </Text>
-        <View className="px-2">
-          <CustomerSlider value={customers} onChange={setCustomers} />
+        <View className="pt-2">
+          <InteractiveEarningsSlider
+            value={customers}
+            min={SLIDER_MIN}
+            max={SLIDER_MAX}
+            onChange={setCustomers}
+            onDragChange={onDragChange}
+          />
         </View>
-        <Text className="mt-1 text-center text-[20px] font-bold text-white">
-          <Text className="text-[40px] font-extrabold text-copper">{formatPounds(monthly)}</Text> a month
-        </Text>
-        <Text className="mt-0.5 text-center text-[20px] font-bold text-copper">
-          {formatPounds(monthly * 12)} a year
-        </Text>
+        <Animated.View style={{ alignItems: "center", transform: [{ scale: pop }] }}>
+          <Text className="mt-1 text-center text-[20px] font-bold text-white">
+            <Text className="text-[40px] font-extrabold text-copper">{formatPounds(monthly)}</Text> a month
+          </Text>
+          <Text className="mt-0.5 text-center text-[20px] font-bold text-copper">
+            {formatPounds(monthly * 12)} a year
+          </Text>
+        </Animated.View>
       </Panel>
       <Text className="mt-2 text-center text-[13px] text-white/60">
         Example: a £{EXAMPLE_PLAN_PENCE / 100} a month plan. You set your own price.
@@ -311,6 +315,22 @@ function Earnings() {
 
 function FaqRow({ q, a, last }: { q: string; a: string; last: boolean }) {
   const [open, setOpen] = useState(false);
+  const rot = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.spring(rot, {
+      toValue: open ? 1 : 0,
+      friction: 7,
+      tension: 120,
+      useNativeDriver: true,
+    }).start();
+  }, [open, rot]);
+
+  const rotate = rot.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0deg", "180deg"],
+  });
+
   return (
     <View className={last ? "" : "border-b border-line"}>
       <Pressable
@@ -320,9 +340,9 @@ function FaqRow({ q, a, last }: { q: string; a: string; last: boolean }) {
         accessibilityState={{ expanded: open }}
       >
         <Text className="shrink text-[15px] font-semibold text-white">{q}</Text>
-        <View style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}>
+        <Animated.View style={{ transform: [{ rotate }] }}>
           <Icon name="chevronDown" size={14} color="#9fb6d0" weight="semibold" />
-        </View>
+        </Animated.View>
       </Pressable>
       {open && <Text className="pb-3.5 text-[14px] leading-[20px] text-white/80">{a}</Text>}
     </View>
@@ -331,6 +351,7 @@ function FaqRow({ q, a, last }: { q: string; a: string; last: boolean }) {
 
 export default function HowItWorks() {
   const { token, me } = useAuth();
+  const [sliderDragging, setSliderDragging] = useState(false);
   const signedIn = Boolean(token);
   // 4 Oct notes 5.5 — signed in, never "Start now": "Build my first plan"
   // until there is one, then no button at all (Back stays).
@@ -354,7 +375,7 @@ export default function HowItWorks() {
       <SafeAreaView edges={["top"]} className="bg-bg-deep">
         <AppHeader title="How it works" />
       </SafeAreaView>
-      <ScrollView className="flex-1" contentContainerClassName="px-4 pb-40 pt-4 w-full max-w-content self-center md:pt-8">
+      <ScrollView scrollEnabled={!sliderDragging} className="flex-1" contentContainerClassName="px-4 pb-40 pt-4 w-full max-w-content self-center md:pt-8">
         <Text className="text-[27px] font-extrabold leading-[32px] tracking-tight text-white">
           More trust. More customers. Paid every month.
         </Text>
@@ -387,7 +408,7 @@ export default function HowItWorks() {
         </View>
 
         <View className="mt-6">
-          <Earnings />
+          <Earnings onDragChange={setSliderDragging} />
         </View>
 
         <Panel className="mt-6">
@@ -403,7 +424,7 @@ export default function HowItWorks() {
           You do the job. We do the admin.
         </Text>
 
-        <Panel className="mt-6 items-center">
+        <Panel glowId="hiw-pack" glowTone="blue" className="mt-6 items-center">
           <Text className="self-start text-[17px] font-bold text-white">Your free member pack</Text>
           {/* The real Verified Member badge, unaltered (build notes §G). */}
           <Image

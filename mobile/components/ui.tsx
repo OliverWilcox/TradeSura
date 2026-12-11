@@ -438,6 +438,7 @@ export function Button({
   className?: string;
 }) {
   const v = btnVariants[variant];
+  const [pressScale] = useState(() => new Animated.Value(1));
   // v2: "Haptics: light on primary taps" — the white primary button only,
   // not every ghost/secondary action.
   const isPrimary = variant === "flame" || variant === "copper";
@@ -445,18 +446,29 @@ export function Button({
     if (isPrimary) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     onPress?.();
   }
+  function pressIn() {
+    if (disabled) return;
+    Animated.spring(pressScale, { toValue: 0.972, friction: 7, tension: 280, useNativeDriver: true }).start();
+  }
+  function pressOut() {
+    Animated.spring(pressScale, { toValue: 1, friction: 5.5, tension: 220, useNativeDriver: true }).start();
+  }
   return (
-    <Pressable
-      onPress={handlePress}
-      disabled={disabled}
-      className={`items-center rounded-xl px-4 py-3.5 ${v.container} ${disabled ? "opacity-50" : ""} ${className}`}
-    >
-      {isTextLike(children) ? (
-        <Text className={`text-sm font-bold ${v.text}`}>{children}</Text>
-      ) : (
-        children
-      )}
-    </Pressable>
+    <Animated.View style={{ transform: [{ scale: pressScale }] }}>
+      <Pressable
+        onPress={handlePress}
+        onPressIn={pressIn}
+        onPressOut={pressOut}
+        disabled={disabled}
+        className={`items-center rounded-xl px-4 py-3.5 ${v.container} ${disabled ? "opacity-50" : ""} ${className}`}
+      >
+        {isTextLike(children) ? (
+          <Text className={`text-sm font-bold ${v.text}`}>{children}</Text>
+        ) : (
+          children
+        )}
+      </Pressable>
+    </Animated.View>
   );
 }
 

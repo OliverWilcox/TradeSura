@@ -13,7 +13,8 @@ export async function signToken(payload: Record<string, string>, expiresIn: stri
 
 export async function verifyToken(token: string) {
   try {
-    const { payload } = await jwtVerify(token, secret);
+    // Pin HS256 explicitly to prevent JWT algorithm-confusion attacks.
+    const { payload } = await jwtVerify(token, secret, { algorithms: ["HS256"] });
     return payload as Record<string, string>;
   } catch {
     return null;
@@ -31,6 +32,9 @@ export async function getActor(): Promise<Actor | null> {
   const auth = (await headers()).get("authorization");
   if (!auth?.startsWith("Bearer ")) return null;
   const payload = await verifyToken(auth.slice(7));
+  // Reject non-session single-purpose tokens (e.g. fee-statement, claim, preview)
+  // even if they were signed with the same secret.
+  if (payload?.purpose && payload.purpose !== "session") return null;
   const engineerId = payload?.engineerId;
   if (!engineerId) return null;
   const row = await prisma.engineer.findUnique({

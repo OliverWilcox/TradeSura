@@ -10,6 +10,7 @@ import { formatPounds } from "@/lib/earnings";
 import { useAuth } from "@/lib/auth-context";
 import { offerLock, readyLabel, readyNote } from "@/lib/offer-lock";
 import { YearlyRule } from "@/components/yearly-rule";
+import { AmbientCardGlow, PlanShieldCardSvg } from "@/components/smart-illustrations";
 
 type Tier = {
   id: string;
@@ -125,14 +126,19 @@ export default function PlansHub() {
         contentContainerClassName="gap-3.5 px-4 pb-8 pt-4 w-full max-w-content self-center md:max-w-wide md:pt-8"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <ScreenTitle
-          title="My plans"
-          intro={
-            tiers.some((t) => t.status === "LIVE")
-              ? "Your live plans are ready to offer to your customers."
-              : "Finish your plan to start offering it to customers."
-          }
-        />
+        <View className="flex-row items-start justify-between gap-3">
+          <View className="flex-1">
+            <ScreenTitle
+              title="My plans"
+              intro={
+                tiers.some((t) => t.status === "LIVE")
+                  ? "Your live plans are ready to offer to your customers."
+                  : "Finish your plan to start offering it to customers."
+              }
+            />
+          </View>
+          <PlanShieldCardSvg size={48} />
+        </View>
 
         {/* The builder's Step 1 starter chips replace the old quick-start
             picker that used to open here. */}
@@ -151,7 +157,10 @@ export default function PlansHub() {
             t.status === "LIVE" && lock ? { tone: "info" as const, label: () => readyLabel() } : STATUS_PILL[t.status];
           const lines = t.clauseLines ?? t.clauseTitles.map((title) => ({ title, note: null }));
           return (
-            <Card key={t.id} className="md:flex-1">
+            <Card key={t.id} className="overflow-hidden md:flex-1">
+              {t.status === "LIVE" && (
+                <AmbientCardGlow id={`plan-${t.id}`} primary="#3DD68C" secondary="#5FA3F0" intensity={0.14} />
+              )}
               <View className="flex-row items-baseline justify-between">
                 <Text className="font-bold text-[17px] text-ink">{t.name}</Text>
                 {t.priceMonthlyPence > 0 ? (

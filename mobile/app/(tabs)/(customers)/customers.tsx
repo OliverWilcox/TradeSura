@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth-context";
 import { offerLock } from "@/lib/offer-lock";
 import { Skeleton, Bone, TextBone } from "@/components/skeleton";
 import { AppHeader, Card, Pill, Button, GateSheet, ScreenTitle, SectionHeading } from "@/components/ui";
+import { AmbientCardGlow, ImportBookCardSvg } from "@/components/smart-illustrations";
 
 type Customer = {
   id: string;
@@ -335,12 +336,18 @@ export default function Customers() {
         {/* Section 8 — importing the book is an owner action. */}
         {!isStaff && (
           <>
-            <Card>
-              <SectionHeading className="mb-1">Import your book</SectionHeading>
-              <Text className="mb-2.5 font-sans text-[13px] leading-[18px] text-muted">
-                CSV, or pick from your phone&apos;s contacts. We de-dupe by phone number
-                automatically.
-              </Text>
+            <Card className="overflow-hidden">
+              <AmbientCardGlow id="customers-import" primary="#5FA3F0" secondary="#3DD68C" intensity={0.14} />
+              <View className="flex-row items-start justify-between gap-3">
+                <View className="flex-1">
+                  <SectionHeading className="mb-1">Import your book</SectionHeading>
+                  <Text className="mb-2.5 font-sans text-[13px] leading-[18px] text-muted">
+                    CSV, or pick from your phone&apos;s contacts. We de-dupe by phone number
+                    automatically.
+                  </Text>
+                </View>
+                <ImportBookCardSvg size={50} />
+              </View>
               {/* Both routes ask first — "these are my own customers" is our
                   PECR basis for contacting them (Build Review 2). A
                   confirmation sheet on tap replaced the tick box (QA 26 Nov). */}

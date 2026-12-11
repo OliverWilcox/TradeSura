@@ -6,6 +6,7 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { formatPounds } from "@/lib/earnings";
 import { AppHeader, Card, Button, Micro } from "@/components/ui";
+import { AmbientCardGlow, AnimatedStepBar, GrowthStepsCardSvg } from "@/components/smart-illustrations";
 
 // Matt, 6 Nov — First month goal (we launch in January, so not "Christmas"):
 // the engineer sets how many plans they'll sign this month and sees what
@@ -61,13 +62,19 @@ export default function GoalScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
         <ScrollView contentContainerClassName="gap-3.5 px-4 pb-10 pt-4 w-full max-w-content self-center md:pt-8" keyboardShouldPersistTaps="handled">
           {goal && !editing && target > 0 && (
-            <Card>
-              <Micro>This month</Micro>
-              <Text className="mt-1 text-[28px] font-extrabold text-ink">
-                {goal.signed} of {target} plans
-              </Text>
-              <View className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/10" accessibilityLabel={`${Math.round(progress * 100)}% of your goal`}>
-                <View className="h-full rounded-full bg-flame" style={{ width: `${progress * 100}%` }} />
+            <Card className="overflow-hidden">
+              <AmbientCardGlow id="grow-goal" primary="#3DD68C" secondary="#5FA3F0" intensity={0.16} />
+              <View className="flex-row items-start justify-between gap-3">
+                <View className="flex-1">
+                  <Micro>This month</Micro>
+                  <Text className="mt-1 text-[28px] font-extrabold text-ink">
+                    {goal.signed} of {target} plans
+                  </Text>
+                </View>
+                <GrowthStepsCardSvg size={46} />
+              </View>
+              <View className="mt-2" accessibilityLabel={`${Math.round(progress * 100)}% of your goal`}>
+                <AnimatedStepBar step={Math.min(goal.signed, target)} total={target} />
               </View>
               <Text className="mt-3 text-[14px] text-muted">
                 Worth <Text className="font-semibold text-ok">{formatPounds(goal.worthPence)} a month</Text> to you so far, after our 20%.

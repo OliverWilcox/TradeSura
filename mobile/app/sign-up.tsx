@@ -27,6 +27,7 @@ import { useAuth } from "@/lib/auth-context";
 import { Lockup } from "@/components/ui";
 import { Icon } from "@/components/icon";
 import { RingMark } from "@/components/ring-mark";
+import { AnimatedStepBar } from "@/components/smart-illustrations";
 import { IdCardPicker, type IdCardState, type IdPhoto } from "@/components/id-card-picker";
 import { AppleSignInButton, type AppleResult } from "@/components/apple-sign-in";
 import { AddressLookupField } from "@/components/address-lookup";
@@ -1448,12 +1449,7 @@ export default function SignUp() {
                 STEP {step} OF 3
               </Text>
             </View>
-            <View className="h-1 overflow-hidden rounded-full bg-white/15">
-              <View
-                className="h-full rounded-full bg-brand-blue"
-                style={{ width: `${(step / 3) * 100}%` }}
-              />
-            </View>
+            <AnimatedStepBar step={step} total={3} />
             {/* Three equal columns (left / centre / right) so "Gas Safe" sits
                 in the true middle — space-between centred it by label width. */}
             <View className="mb-4 mt-1.5 flex-row">
@@ -1500,7 +1496,7 @@ export default function SignUp() {
                             setFirstName(v);
                             clearError("firstName");
                           }}
-                          placeholder="Dave"
+                          placeholder="Your first name"
                           autoCapitalize="words"
                           autoComplete="given-name"
                           textContentType="givenName"
@@ -1516,7 +1512,7 @@ export default function SignUp() {
                             setLastName(v);
                             clearError("lastName");
                           }}
-                          placeholder="Smith"
+                          placeholder="Your last name"
                           autoCapitalize="words"
                           autoComplete="family-name"
                           textContentType="familyName"
@@ -1534,7 +1530,7 @@ export default function SignUp() {
                         onBlur={() => {
                           if (!phoneToken) checkPhoneTaken();
                         }}
-                        placeholder="07123 456789"
+                        placeholder="e.g. 07700 900123"
                         keyboardType="number-pad"
                         autoComplete="tel"
                         textContentType="telephoneNumber"
@@ -1595,7 +1591,7 @@ export default function SignUp() {
                           setEmailTaken(false);
                           clearError("email");
                         }}
-                        placeholder="dave@smithheating.co.uk"
+                        placeholder="e.g. name@example.com"
                         keyboardType="email-address"
                         autoCapitalize="none"
                         autoCorrect={false}
@@ -1800,7 +1796,7 @@ export default function SignUp() {
                           setGasSafeNo(v);
                           clearError("gasSafeNo");
                         }}
-                        placeholder="1234567"
+                        placeholder="e.g. 1234567"
                         keyboardType="number-pad"
                         maxLength={9}
                         error={errors.gasSafeNo}
@@ -1816,7 +1812,7 @@ export default function SignUp() {
                           setGasSafeRegistrationNo(v);
                           clearError("gasSafeRegistrationNo");
                         }}
-                        placeholder="584123"
+                        placeholder="e.g. 584123"
                         keyboardType="number-pad"
                         maxLength={9}
                         error={errors.gasSafeRegistrationNo}
@@ -2038,7 +2034,7 @@ export default function SignUp() {
                                 clearError("companyNumber");
                               }}
                               onBlur={() => setCompanyNumber((n) => normaliseCompanyNumber(n))}
-                              placeholder="12345678"
+                              placeholder="e.g. 12345678"
                               autoCapitalize="characters"
                               autoCorrect={false}
                               maxLength={10}

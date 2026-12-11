@@ -11,6 +11,7 @@ import { Columns } from "@/components/columns";
 import { Icon, type IconName } from "@/components/icon";
 import { RingProgress, payoutWeekProgress } from "@/components/ring-progress";
 import { RingMark } from "@/components/ring-mark";
+import { AmbientCardGlow, BrandLogoCardSvg, GrowthStepsCardSvg } from "@/components/smart-illustrations";
 import { Skeleton, Bone, TextBone } from "@/components/skeleton";
 import { goLiveSteps, growSteps } from "@/lib/setup-steps";
 import { offerLock } from "@/lib/offer-lock";
@@ -342,7 +343,8 @@ function OwnerHome() {
             {/* Part 6.2/6.3 LAW — one hero number, nothing else on this card;
                 the ring is dormant until the first live plan, then it wakes
                 and draws in the payout week's progress. */}
-            <Card variant="hero">
+            <Card variant="hero" className="overflow-hidden">
+              <AmbientCardGlow id="home-income" primary="#3DD68C" secondary="#5FA3F0" intensity={awake ? 0.24 : 0.14} />
               <View className="flex-row items-center gap-3">
                 <View className="flex-1">
                   <Micro>Your plan income</Micro>
@@ -495,8 +497,13 @@ function OwnerHome() {
                 initial until there's a photo or logo, so ask for one. */}
             {me?.role !== "staff" && isLive && !me?.logoUrl && (
               <Card>
-                <Micro>Your plan page</Micro>
-                <Text className="mt-1.5 text-[19px] font-bold text-ink">Add your photo or logo</Text>
+                <View className="flex-row items-start justify-between gap-3">
+                  <View className="flex-1">
+                    <Micro>Your plan page</Micro>
+                    <Text className="mt-1.5 text-[19px] font-bold text-ink">Add your photo or logo</Text>
+                  </View>
+                  <BrandLogoCardSvg size={48} />
+                </View>
                 <Text className="mt-1 text-[14px] text-muted">
                   Customers see it at the top of your plan page. Until then they just see your initial.
                 </Text>
@@ -509,10 +516,15 @@ function OwnerHome() {
             {/* After going live, the optional Grow steps live here. */}
             {me?.role !== "staff" && isLive && !preSale && growDone < grow.length && (
               <Card>
-                <Micro>Keep growing</Micro>
-                <Text className="mt-1.5 text-[19px] font-bold text-ink">
-                  {growDone} of {grow.length} done
-                </Text>
+                <View className="flex-row items-start justify-between gap-3">
+                  <View className="flex-1">
+                    <Micro>Keep growing</Micro>
+                    <Text className="mt-1.5 text-[19px] font-bold text-ink">
+                      {growDone} of {grow.length} done
+                    </Text>
+                  </View>
+                  <GrowthStepsCardSvg size={48} />
+                </View>
                 <Text className="mt-1 text-[14px] text-muted">
                   {nextGrow ? `Next: ${nextGrow.next}.` : "Any time — they're optional."}
                 </Text>

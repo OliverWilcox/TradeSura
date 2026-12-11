@@ -356,7 +356,7 @@ export function ClaimFlow({
               inputMode="tel"
               autoComplete="tel"
               className="mt-1 w-full rounded-[10px] border border-line bg-paper px-3 py-3 text-base text-ink"
-              placeholder="07…"
+              placeholder="e.g. 07700 900123"
               value={mobile}
               onChange={(e) => setMobile(e.target.value)}
             />

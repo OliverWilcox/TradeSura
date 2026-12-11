@@ -6,6 +6,7 @@ import { Platform, View } from "react-native";
 import * as Notifications from "expo-notifications";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { FaceIdGate } from "@/components/face-id-gate";
+import { DeviceSecurityGate } from "@/components/device-security-gate";
 import { LaunchOverlay } from "@/components/ring-loader";
 
 // Ready once we know who's signed in and (if anyone is) their profile has
@@ -61,6 +62,7 @@ export default function RootLayout() {
       </Stack>
         <Launch />
         <FaceIdGate />
+        <DeviceSecurityGate />
         {Platform.OS !== "web" && <NotificationTaps />}
       </View>
     </AuthProvider>

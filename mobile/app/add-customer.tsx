@@ -19,7 +19,7 @@ type Errors = Partial<Record<"firstName" | "lastName" | "phone" | "email" | "pos
 const need = (v: string, what: string) => (v.trim() ? null : `Enter their ${what}.`);
 function checkTheirMobile(v: string): string | null {
   if (!v.trim()) return "Enter their mobile number.";
-  return normaliseUkMobile(v) ? null : "Enter a UK mobile number, like 07123 456789.";
+  return normaliseUkMobile(v) ? null : "Enter a UK mobile number, like 07700 900123.";
 }
 function checkTheirEmail(v: string): string | null {
   if (!v.trim()) return null; // optional
@@ -125,6 +125,9 @@ export default function AddCustomer() {
                   }}
                   placeholder="First name"
                   placeholderTextColor="#6e86a3"
+                  autoCapitalize="words"
+                  autoComplete="given-name"
+                  textContentType="givenName"
                   className={`${inputCls} ${errors.firstName ? "border-danger" : "border-line"}`}
                 />
                 <FieldError>{errors.firstName}</FieldError>
@@ -138,6 +141,9 @@ export default function AddCustomer() {
                   }}
                   placeholder="Last name"
                   placeholderTextColor="#6e86a3"
+                  autoCapitalize="words"
+                  autoComplete="family-name"
+                  textContentType="familyName"
                   className={`${inputCls} ${errors.lastName ? "border-danger" : "border-line"}`}
                 />
                 <FieldError>{errors.lastName}</FieldError>
@@ -150,9 +156,11 @@ export default function AddCustomer() {
                   setPhone(v);
                   setErrors((e) => ({ ...e, phone: null }));
                 }}
-                placeholder="Mobile (07…)"
+                placeholder="Mobile number (e.g. 07700 900123)"
                 placeholderTextColor="#6e86a3"
                 keyboardType="phone-pad"
+                autoComplete="tel"
+                textContentType="telephoneNumber"
                 className={`${inputCls} ${errors.phone ? "border-danger" : "border-line"}`}
               />
               <FieldError>{errors.phone}</FieldError>
@@ -164,11 +172,13 @@ export default function AddCustomer() {
                   setEmail(v);
                   setErrors((e) => ({ ...e, email: null }));
                 }}
-                placeholder="Email (optional)"
+                placeholder="Email address (optional)"
                 placeholderTextColor="#6e86a3"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
                 className={`${inputCls} ${errors.email ? "border-danger" : "border-line"}`}
               />
               <FieldError>{errors.email}</FieldError>

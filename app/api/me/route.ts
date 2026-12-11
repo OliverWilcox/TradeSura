@@ -63,25 +63,25 @@ export async function GET() {
   // (anyTierCount, any status: zero → every door opens the wizard directly)
   // vs. "a plan is actually offerable" (hasPlan: LIVE only — gates the
   // Add-customer hero, the offer flow, and onboarding's step 2).
-  const [anyTierCount, liveTierCount, customerCount, activePlans, referralCount] = await Promise.all([
+  const [anyTierCount, liveTierCount, customerCount, activePlans, referralCount, firstPlan, draftPlan] = await Promise.all([
     prisma.planTier.count({ where: { engineerId } }),
     prisma.planTier.count({ where: { engineerId, status: "LIVE" } }),
     prisma.customer.count({ where: { engineerId } }),
     prisma.plan.count({ where: { engineerId, status: "ACTIVE" } }),
     prisma.engineer.count({ where: { referrerId: engineerId } }),
+    // The getting-started hub names the first live plan on its done step.
+    prisma.planTier.findFirst({
+      where: { engineerId, status: "LIVE" },
+      orderBy: { sortOrder: "asc" },
+      select: { name: true, priceMonthlyPence: true },
+    }),
+    // Review 3 — an unfinished wizard draft resumes from Home ("Finish your plan").
+    prisma.planTier.findFirst({
+      where: { engineerId, status: "DRAFT" },
+      orderBy: { sortOrder: "desc" },
+      select: { id: true, name: true },
+    }),
   ]);
-  // The getting-started hub names the first live plan on its done step.
-  const firstPlan = await prisma.planTier.findFirst({
-    where: { engineerId, status: "LIVE" },
-    orderBy: { sortOrder: "asc" },
-    select: { name: true, priceMonthlyPence: true },
-  });
-  // Review 3 — an unfinished wizard draft resumes from Home ("Finish your plan").
-  const draftPlan = await prisma.planTier.findFirst({
-    where: { engineerId, status: "DRAFT" },
-    orderBy: { sortOrder: "desc" },
-    select: { id: true, name: true },
-  });
 
   return NextResponse.json({
     role: "owner",

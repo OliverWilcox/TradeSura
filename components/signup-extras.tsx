@@ -147,7 +147,7 @@ function DetailsCapture({ url, brand, tierId, disabled }: { url: string; brand: 
       <input className={INPUT} placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
       <input
         className={INPUT}
-        placeholder="Mobile number"
+        placeholder="Mobile number (e.g. 07700 900123)"
         inputMode="tel"
         autoComplete="tel"
         value={phone}

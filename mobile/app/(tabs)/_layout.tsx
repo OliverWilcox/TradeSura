@@ -1,6 +1,7 @@
 import { Redirect, Tabs, router, useGlobalSearchParams, useSegments } from "expo-router";
-import { useCallback, useEffect, useState, type ComponentProps } from "react";
-import { View, Text, Pressable, AppState } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
+import { View, Text, Pressable, AppState, Animated } from "react-native";
+import * as Haptics from "expo-haptics";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/lib/api";
 import { setOverdueBadge } from "@/lib/push";
@@ -8,7 +9,8 @@ import { useAuth } from "@/lib/auth-context";
 import { Button, GateSheet } from "@/components/ui";
 import { AddCustomerSheet } from "@/components/add-customer-sheet";
 import { CenteredSpinner } from "@/components/skeleton";
-import { Icon, type IconName } from "@/components/icon";
+import { Icon } from "@/components/icon";
+import { AnimatedTabIcon } from "@/components/animated-nav-icons";
 
 // Build Guide v2 Part 3 — the whole map: Home · Customers · Add customer
 // (the labelled hero) · Reminders · Payouts. No Plans tab, no More tab — those
@@ -16,12 +18,6 @@ import { Icon, type IconName } from "@/components/icon";
 // so the tab bar stays and Home stays lit while you're in them. Icons are
 // one native family (Part 2.4), no emoji. Lit state is data-driven — blue
 // only on the active tab.
-const TAB_ICONS: Record<string, IconName> = {
-  "(home)": "home",
-  "(customers)": "customers",
-  jobs: "reminders",
-  payouts: "payouts",
-};
 const TAB_LABELS: Record<string, string> = {
   "(home)": "Home",
   "(customers)": "Customers",
@@ -114,6 +110,14 @@ function CustomTabBar({ state, navigation }: TabBarProps) {
   // drops to muted but stays the bar's centrepiece — and stays tappable,
   // opening the gate sheet with the reason and the route back.
   const heroAwake = Boolean(me?.hasPlan);
+  const heroScale = useRef(new Animated.Value(1)).current;
+
+  function pressHeroIn() {
+    Animated.spring(heroScale, { toValue: 0.91, friction: 6, tension: 260, useNativeDriver: true }).start();
+  }
+  function pressHeroOut() {
+    Animated.spring(heroScale, { toValue: 1, friction: 4.5, tension: 200, useNativeDriver: true }).start();
+  }
 
   function renderTab(route: { key: string; name: string }) {
     const focused = route.name === activeName;
@@ -123,6 +127,7 @@ function CustomTabBar({ state, navigation }: TabBarProps) {
       <Pressable
         key={route.key}
         onPress={() => {
+          Haptics.selectionAsync().catch(() => {});
           // Emitting tabPress with the route key is what lets the nested
           // stack pop to its root when its own tab is tapped again ("tapping
           // Home pops back to the dashboard").
@@ -143,16 +148,51 @@ function CustomTabBar({ state, navigation }: TabBarProps) {
         accessibilityLabel={badge ? `${TAB_LABELS[route.name]}, ${badge} due` : TAB_LABELS[route.name]}
         className="flex-1 items-center justify-center gap-0.5 py-1.5"
       >
-        {/* Fixed 24pt slot, so the badge is pinned to the icon box even if
-            a glyph fails to draw. */}
-        <View style={{ width: 24, height: 24 }}>
-          <Icon name={TAB_ICONS[route.name]} size={24} color={color} weight={focused ? "semibold" : "regular"} />
+        {/* Crisp top active indicator pill */}
+        <View
+          style={{
+            position: "absolute",
+            top: -5,
+            width: focused ? 24 : 0,
+            height: 3,
+            borderRadius: 2,
+            backgroundColor: ACTIVE,
+            opacity: focused ? 1 : 0,
+          }}
+        />
+        {/* Fixed 24pt slot, so the badge is pinned cleanly to the icon box */}
+        <View style={{ width: 24, height: 24, alignItems: "center", justifyContent: "center" }}>
+          <AnimatedTabIcon routeName={route.name} focused={focused} />
           {badge > 0 && (
             <View
-              className="absolute items-center justify-center rounded-full bg-danger px-1"
-              style={{ top: -5, right: -9, minWidth: 17, height: 17 }}
+              style={{
+                position: "absolute",
+                top: -5,
+                right: -9,
+                minWidth: 18,
+                height: 18,
+                paddingHorizontal: 4,
+                borderRadius: 9,
+                backgroundColor: "#3DD68C",
+                borderWidth: 1.5,
+                borderColor: "#081321",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
             >
-              <Text className="text-[10px] font-bold text-white">{badge > 99 ? "99+" : badge}</Text>
+              <Text
+                style={{
+                  fontSize: 10,
+                  lineHeight: 11,
+                  fontWeight: "800",
+                  color: "#FFFFFF",
+                  textAlign: "center",
+                  includeFontPadding: false,
+                  textAlignVertical: "center",
+                }}
+              >
+                {badge > 99 ? "99+" : badge}
+              </Text>
             </View>
           )}
         </View>
@@ -185,29 +225,32 @@ function CustomTabBar({ state, navigation }: TabBarProps) {
               other tabs, so it can never sit on top of one. Label beneath,
               white circle, the bar's only filled element. */}
           <View className="flex-1 items-center justify-center gap-0.5 py-1.5">
-            <Pressable
-              onPress={() => (heroAwake ? setSheetOpen(true) : setGateOpen(true))}
-              accessibilityRole="button"
-              accessibilityLabel="Offer a plan"
-              accessibilityState={{ disabled: !heroAwake }}
-              className="h-14 w-14 items-center justify-center rounded-full bg-white"
-              style={{
-                marginTop: -30,
-                // Per the user's direct ask: the hero stays fully opaque
-                // white always — Part 3 calls it "the bar's only filled
-                // element" unconditionally. The gate itself (still tappable
-                // → gate sheet when !heroAwake) is unchanged; "asleep" is
-                // now signalled by the label colour alone (below), not by
-                // fading the one white circle in the whole tab bar.
-                elevation: 6,
-                shadowColor: "#000",
-                shadowOpacity: 0.5,
-                shadowRadius: 10,
-                shadowOffset: { width: 0, height: 6 },
-              }}
-            >
-              <Icon name="addCustomer" size={26} color="#0f2140" weight="medium" />
-            </Pressable>
+            <Animated.View style={{ marginTop: -30, transform: [{ scale: heroScale }] }}>
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                  if (heroAwake) setSheetOpen(true);
+                  else setGateOpen(true);
+                }}
+                onPressIn={pressHeroIn}
+                onPressOut={pressHeroOut}
+                accessibilityRole="button"
+                accessibilityLabel="Offer a plan"
+                accessibilityState={{ disabled: !heroAwake }}
+                className="h-14 w-14 items-center justify-center rounded-full bg-white"
+                style={{
+                  borderWidth: 2,
+                  borderColor: heroAwake ? "rgba(95,163,240,0.45)" : "rgba(255,255,255,0.2)",
+                  elevation: 6,
+                  shadowColor: "#000",
+                  shadowOpacity: 0.5,
+                  shadowRadius: 10,
+                  shadowOffset: { width: 0, height: 6 },
+                }}
+              >
+                <Icon name="addCustomer" size={26} color="#0f2140" weight="medium" />
+              </Pressable>
+            </Animated.View>
             <Text
               style={{ fontSize: 11, fontWeight: "600", color: heroAwake ? "#f3f7fb" : IDLE, marginTop: 2 }}
             >

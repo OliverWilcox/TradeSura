@@ -7,6 +7,7 @@ import { AppHeader, Card, Pill, Button, SectionHeading } from "@/components/ui";
 import { Skeleton, Bone, TextBone, LoadingImage } from "@/components/skeleton";
 import { Icon, type IconName } from "@/components/icon";
 import { RingMark } from "@/components/ring-mark";
+import { AmbientCardGlow } from "@/components/smart-illustrations";
 import { useAuth } from "@/lib/auth-context";
 import { copyText } from "@/lib/clipboard";
 
@@ -206,7 +207,8 @@ export default function Referral() {
               </Text>
             </View>
 
-            <Card>
+            <Card className="overflow-hidden">
+              <AmbientCardGlow id="referral-deal" primary="#3DD68C" secondary="#5FA3F0" intensity={0.16} />
               <SectionHeading>The deal</SectionHeading>
               <View className="mt-2 flex-row items-center gap-4">
                 <Text className="w-[104px] text-[46px] font-extrabold text-copper">{data.firstYearPercent}%</Text>

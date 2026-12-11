@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { View, Animated, Easing } from "react-native";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from "react-native-svg";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -45,11 +45,12 @@ export function RingProgress({
   // that without changing the behaviour (Animated.Value is safe to hold in
   // state and mutate directly, same as the ref pattern would).
   const [anim] = useState(() => new Animated.Value(0));
+  const [pulse] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     Animated.timing(anim, {
       toValue: dormant ? 0 : clamped,
-      duration: 900,
+      duration: 950,
       easing: Easing.out(Easing.cubic),
       // strokeDashoffset isn't a native-driver-supported prop — this
       // animates on the JS thread, which is fine for a once-per-screen draw.
@@ -57,40 +58,85 @@ export function RingProgress({
     }).start();
   }, [clamped, dormant, anim]);
 
+  useEffect(() => {
+    if (dormant || clamped < 0.99) {
+      pulse.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 1900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0, duration: 1900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [dormant, clamped, pulse]);
+
   const strokeDashoffset = anim.interpolate({
     inputRange: [0, 1],
     outputRange: [circumference, 0],
   });
+  const glowOp = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.16, 0.38] });
+  const glowScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
+
+  const PAD = 4;
+  const svgSize = size + PAD * 2;
+  const center = svgSize / 2;
 
   return (
     // Circles draw from 3 o'clock by default — the whole drawing is turned
     // so the fill starts at 12 o'clock and sweeps clockwise, matching the
     // brand ring's green segment. Turning the View, not the circle, also
     // keeps react-native-svg from writing an invalid transform-origin on web.
-    <View style={{ width: size, height: size, transform: [{ rotate: "-90deg" }] }}>
-      <Svg width={size} height={size}>
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke="#5FA3F0"
-          strokeWidth={strokeWidth}
-          strokeOpacity={dormant ? 0.35 : 1}
-          fill="none"
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      {/* 100% native-driver breathing emerald halo when payout week is complete */}
+      {!dormant && clamped >= 0.99 && (
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            width: size + 6,
+            height: size + 6,
+            borderRadius: (size + 6) / 2,
+            borderWidth: strokeWidth + 3,
+            borderColor: "#3DD68C",
+            opacity: glowOp,
+            transform: [{ scale: glowScale }],
+          }}
         />
-        <AnimatedCircle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke="#3DD68C"
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          strokeDasharray={`${circumference}, ${circumference}`}
-          strokeDashoffset={strokeDashoffset}
-          fill="none"
-          opacity={dormant ? 0 : 1}
-        />
-      </Svg>
+      )}
+      <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center", transform: [{ rotate: "-90deg" }] }}>
+        <Svg width={svgSize} height={svgSize} style={{ margin: -PAD }}>
+          <Defs>
+            <SvgGradient id={`ringProg-${size}`} x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor="#3DD68C" />
+              <Stop offset="1" stopColor="#5FA3F0" />
+            </SvgGradient>
+          </Defs>
+          <Circle
+            cx={center}
+            cy={center}
+            r={radius}
+            stroke="#5FA3F0"
+            strokeWidth={strokeWidth}
+            strokeOpacity={dormant ? 0.35 : 0.9}
+            fill="none"
+          />
+          <AnimatedCircle
+            cx={center}
+            cy={center}
+            r={radius}
+            stroke={clamped >= 0.99 ? "#3DD68C" : `url(#ringProg-${size})`}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeDasharray={`${circumference}, ${circumference}`}
+            strokeDashoffset={strokeDashoffset}
+            fill="none"
+            opacity={dormant ? 0 : 1}
+          />
+        </Svg>
+      </View>
     </View>
   );
 }

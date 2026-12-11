@@ -93,7 +93,7 @@ function EditDetails({ c, onDone }: { c: Detail; onDone: (saved: boolean) => voi
 
   async function save() {
     if (!firstName.trim() || !lastName.trim()) return setErr("Enter their first and last name.");
-    if (!normaliseUkMobile(phone)) return setErr("Enter a UK mobile number, like 07123 456789.");
+    if (!normaliseUkMobile(phone)) return setErr("Enter a UK mobile number, like 07700 900123.");
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
       return setErr("That email doesn't look right — check for typos.");
     }
@@ -129,21 +129,23 @@ function EditDetails({ c, onDone }: { c: Detail; onDone: (saved: boolean) => voi
       <View className="gap-2">
         <View className="flex-row gap-2">
           <View className="flex-1">
-            <TextInput value={firstName} onChangeText={setFirstName} placeholder="First name" placeholderTextColor="#6e86a3" className={inputCls} />
+            <TextInput value={firstName} onChangeText={setFirstName} placeholder="First name" placeholderTextColor="#6e86a3" autoCapitalize="words" autoComplete="given-name" textContentType="givenName" className={inputCls} />
           </View>
           <View className="flex-1">
-            <TextInput value={lastName} onChangeText={setLastName} placeholder="Last name" placeholderTextColor="#6e86a3" className={inputCls} />
+            <TextInput value={lastName} onChangeText={setLastName} placeholder="Last name" placeholderTextColor="#6e86a3" autoCapitalize="words" autoComplete="family-name" textContentType="familyName" className={inputCls} />
           </View>
         </View>
-        <TextInput value={phone} onChangeText={setPhone} placeholder="Mobile (07…)" placeholderTextColor="#6e86a3" keyboardType="phone-pad" className={inputCls} />
+        <TextInput value={phone} onChangeText={setPhone} placeholder="Mobile number (e.g. 07700 900123)" placeholderTextColor="#6e86a3" keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" className={inputCls} />
         <TextInput
           value={email}
           onChangeText={setEmail}
-          placeholder="Email (optional)"
+          placeholder="Email address (optional)"
           placeholderTextColor="#6e86a3"
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
+          autoComplete="email"
+          textContentType="emailAddress"
           className={inputCls}
         />
         <AddressLookupField value={address} onChange={setAddress} />

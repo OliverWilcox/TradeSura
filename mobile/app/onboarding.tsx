@@ -7,6 +7,7 @@ import { goLiveSteps, growSteps, packStatus, type SetupStep, type StepTone } fro
 import { Button } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icon";
 import { RingMarkProgress } from "@/components/ring-mark";
+import { AmbientCardGlow, GrowStepSvg, MemberPackIllustration } from "@/components/smart-illustrations";
 import { StripeBadge } from "@/components/stripe-badge";
 import { askForRatingSoon } from "@/lib/rating-prompt";
 import { MEMBER_PACK } from "@/lib/member-pack";
@@ -49,8 +50,9 @@ function GoLiveRow({ n, step, current }: { n: number; step: SetupStep; current: 
       disabled={step.done || step.waiting}
       accessibilityRole="button"
       accessibilityLabel={`${step.title}: ${step.status}`}
-      className={`flex-row items-center gap-3.5 rounded-2xl border px-3.5 py-3.5 ${current ? "border-[1.5px] border-flame" : "border-line-strong"}`}
+      className={`flex-row items-center gap-3.5 overflow-hidden rounded-2xl border px-3.5 py-3.5 ${current ? "border-[1.5px] border-flame bg-[#0E223D]" : "border-line-strong"}`}
     >
+      {current && <AmbientCardGlow id={`step-${n}`} primary="#5FA3F0" secondary="#3DD68C" intensity={0.18} />}
       {/* Target hub (TARGET_getting_started_hub_grok_v2_FINAL): the number
           stays; a done step gets the green tick on the right instead. */}
       <View className="h-10 w-10 items-center justify-center rounded-full border border-line-strong">
@@ -125,8 +127,8 @@ function GrowRow({ step }: { step: SetupStep }) {
       accessibilityLabel={`${step.title}: ${step.locked ? step.sub : step.status}`}
       className={`flex-row items-center gap-3 rounded-2xl border border-line-strong px-3.5 py-3 ${step.locked ? "opacity-60" : ""}`}
     >
-      <View className="h-9 w-9 items-center justify-center rounded-lg bg-white/5">
-        <Icon name={GROW_ICON[step.key] ?? "chevron"} size={17} color="#5fa3f0" />
+      <View className="h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#102442]">
+        <GrowStepSvg stepKey={step.key} size={20} />
       </View>
       <View className="flex-1">
         <Text className="text-[15.5px] font-semibold text-ink">{step.title}</Text>
@@ -155,11 +157,10 @@ function MemberPackCard() {
   const pack = packStatus(me);
   const address = me?.packAddress?.replace(/\s*\n\s*/g, ", ");
   return (
-    <View className="gap-2 rounded-2xl border border-dashed border-line-strong px-3.5 py-3.5">
+    <View className="gap-2.5 overflow-hidden rounded-2xl border border-dashed border-line-strong bg-[#0C1D35]/70 px-3.5 py-3.5">
+      <AmbientCardGlow id="member-pack" primary="#5FA3F0" secondary="#3DD68C" intensity={0.14} />
       <View className="flex-row items-center gap-3">
-        <View className="h-9 w-9 items-center justify-center rounded-lg bg-white/5">
-          <Icon name="mail" size={17} color="#5fa3f0" />
-        </View>
+        <MemberPackIllustration size={44} />
         <View className="flex-1">
           <Text className="text-[15.5px] font-semibold text-ink">Your member pack</Text>
           <Text className="mt-0.5 text-[13px] text-muted">{pack.line}</Text>
@@ -167,8 +168,8 @@ function MemberPackCard() {
       </View>
       <View className="flex-row flex-wrap gap-1.5">
         {MEMBER_PACK.map(({ label: item }) => (
-          <View key={item} className="w-[58px] items-center justify-center rounded-md border border-line-strong bg-white/5 px-1 py-2">
-            <Text className="text-center text-[9.5px] leading-[18px] text-muted">{item}</Text>
+          <View key={item} className="rounded-lg border border-line-strong bg-white/5 px-2.5 py-1">
+            <Text className="text-[13px] text-muted">{item}</Text>
           </View>
         ))}
       </View>
@@ -306,7 +307,7 @@ export default function Onboarding() {
                 <Text className="text-[15px] font-extrabold leading-[18px] text-ink">
                   {done} of {live.length}
                 </Text>
-                <Text className="text-[13px] leading-[18px] text-muted">to go live</Text>
+                <Text className="text-[11.5px] leading-[14px] text-muted">to go live</Text>
               </View>
             </View>
           </View>

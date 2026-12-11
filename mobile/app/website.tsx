@@ -4,6 +4,7 @@ import { useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, ApiError } from "@/lib/api";
 import { AppHeader, Card, Button, Tick } from "@/components/ui";
+import { WebsiteEmbedCardSvg } from "@/components/smart-illustrations";
 import { Icon } from "@/components/icon";
 import { CenteredSpinner } from "@/components/skeleton";
 import { checkEmail } from "@/lib/validate";
@@ -85,12 +86,15 @@ export default function WebsiteScreen() {
       ) : (
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
           <ScrollView contentContainerClassName="gap-3 px-4 pb-10 pt-4 w-full max-w-content self-center md:pt-8" keyboardShouldPersistTaps="handled">
-            <View>
-              <Text className="text-[22px] font-bold text-ink">Sell plans on your website too</Text>
-              <Text className="mt-1.5 text-[14.5px] leading-[21px] text-muted">
-                Paste one snippet and your live plans appear on your site, always up to date. Customers
-                tap Join and finish on your plan page, so no payment details touch your website.
-              </Text>
+            <View className="flex-row items-start justify-between gap-3">
+              <View className="flex-1">
+                <Text className="text-[22px] font-bold text-ink">Sell plans on your website too</Text>
+                <Text className="mt-1.5 text-[14.5px] leading-[21px] text-muted">
+                  Paste one snippet and your live plans appear on your site, always up to date. Customers
+                  tap Join and finish on your plan page, so no payment details touch your website.
+                </Text>
+              </View>
+              <WebsiteEmbedCardSvg size={52} />
             </View>
 
             {data.connected && !data.disabled && (
@@ -154,7 +158,7 @@ export default function WebsiteScreen() {
                   setTo(v);
                   setSendError(null);
                 }}
-                placeholder="their@email.com"
+                placeholder="e.g. name@example.com"
                 placeholderTextColor="#6e86a3"
                 keyboardType="email-address"
                 autoCapitalize="none"
