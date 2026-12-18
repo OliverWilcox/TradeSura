@@ -8,6 +8,7 @@ import { normaliseUkPhone } from "@/lib/phone";
 import { canonicalProfileDisplay, canonicalProfileUrl } from "@/lib/public-url";
 import { ensureEngineerTown, townSlugOf } from "@/lib/town";
 import { profilePreviewToken } from "@/lib/public-page";
+import { townChanged } from "@/lib/founding";
 
 const Body = z.object({
   profileBio: z.string().max(600).default(""),
@@ -99,7 +100,7 @@ export async function PUT(req: Request) {
 
   const current = await prisma.engineer.findUnique({
     where: { id: engineerId },
-    select: { profilePublishedAt: true },
+    select: { profilePublishedAt: true, townSlug: true },
   });
   const publishing = b.publish && !current?.profilePublishedAt;
   await prisma.engineer.update({
@@ -116,6 +117,7 @@ export async function PUT(req: Request) {
   });
   // Backfill town/townSlug (and its TownPage row) when the profile goes out.
   if (b.publish || town) await ensureEngineerTown(engineerId);
+  if (town) await townChanged(current?.townSlug, townSlugOf(town));
   if (publishing) await track("profile_published", { type: "ENGINEER", id: engineerId }, {});
   return NextResponse.json({ ok: true, ...(await view(engineerId)) });
 }

@@ -7,7 +7,9 @@ import { sendSms, smsConfigured } from "@/lib/sms";
 import type { NotSent } from "@/lib/admin/verifications";
 import { parseWinbackOffer, winbackBody, winbackSettingKey } from "@/lib/retention";
 import { reasonList } from "@/lib/visit-reasons";
-import { unusedYearlyMonths, yearlyRefundPence } from "@/lib/billing-interval";
+import { addMonths, unusedYearlyMonths, yearlyRefundPence } from "@/lib/billing-interval";
+import { RENEWAL_NOTICE_DAYS } from "@/lib/yearly-renewals";
+import { CURRENT_TERMS_VERSION } from "@/lib/terms";
 import { adminEvent } from "@/lib/admin-api/audit";
 import { bounded, likeTerm } from "@/lib/admin-api/db";
 import { conflict, notFound } from "@/lib/admin-api/route";
@@ -66,7 +68,7 @@ function listWhere(q: CustomerListQuery): Prisma.CustomerWhereInput {
   else if (q.payment === "paid") and.push({ plans: { some: { paymentsCleared: { gte: 1 } } } });
   else if (q.payment === "none") and.push({ plans: { none: { paymentsCleared: { gte: 1 } } } });
   if (q.cancelledFrom || q.cancelledTo) {
-    and.push({ plans: { some: { cancelledAt: { ...(q.cancelledFrom ? { gte: q.cancelledFrom } : {}), ...(q.cancelledTo ? { lt: q.cancelledTo } : {}) } } } });
+    and.push({ plans: { some: { activatedAt: { not: null }, cancelledAt: { ...(q.cancelledFrom ? { gte: q.cancelledFrom } : {}), ...(q.cancelledTo ? { lt: q.cancelledTo } : {}) } } } });
   }
   if (q.q) and.push(customerSearch(q.q));
   return { AND: and };
@@ -341,6 +343,13 @@ export async function getCustomer(id: string) {
       ? prisma.event.findMany({ where: { name: "yearly_refund", OR: planIds.map((pid) => ({ meta: { path: ["planId"], equals: pid } })) }, orderBy: { ts: "desc" }, select: { ts: true, meta: true } })
       : [],
   ]);
+  const renewalNotices = planIds.length
+    ? await prisma.event.findMany({
+        where: { name: "yearly_renewal_notice", OR: planIds.map((pid) => ({ meta: { path: ["planId"], equals: pid } })) },
+        orderBy: { ts: "desc" },
+        select: { ts: true, meta: true },
+      })
+    : [];
   const offerByPlan = new Map(sent.map((o) => [o.planId, o]));
   const firstPaid = firstPaidByPlan(paid);
   const current = currentPlan(c.plans);
@@ -405,6 +414,8 @@ export async function getCustomer(id: string) {
       createdAt: p.createdAt.toISOString(),
       activatedAt: iso(p.activatedAt),
       coolingOffEndsAt: iso(p.coolingOffEndsAt),
+      terms: { version: p.termsVersion, agreedAt: iso(p.termsAgreedAt), current: p.termsVersion === CURRENT_TERMS_VERSION },
+      renewal: renewalOf(p, renewalNotices.filter((ev) => (ev.meta as { planId?: string } | null)?.planId === p.id), new Date(), firstPaid.get(p.id) ?? null),
       serviceStartsAt: iso(p.serviceStartsAt),
       paymentsCleared: p.paymentsCleared,
       mandateStatus: p.mandateStatus,
@@ -419,6 +430,71 @@ export async function getCustomer(id: string) {
     payments: shown,
     /** £0 trial invoices left out of `payments` (HIDE_ZERO_INVOICES). */
     zeroInvoicesHidden: history.length - shown.length,
+  };
+}
+
+const DAY_MS = 86_400_000;
+
+export function nextRenewal(first: Date, interval: string, now: Date): Date {
+  if (first > now) return first;
+  const step = interval === "year" ? 12 : 1;
+  let n = 1;
+  while (addMonths(first, step * n) <= now) n++;
+  return addMonths(first, step * n);
+}
+
+export function renewalOf(
+  p: {
+    status: string;
+    billingInterval: string;
+    renewsAt: Date | null;
+    coolingOffEndsAt: Date | null;
+    activatedAt: Date | null;
+    cancelEffectiveAt: Date | null;
+    cancelledAt: Date | null;
+    pausedUntil?: Date | null;
+    paymentsCleared?: number;
+  },
+  notices: { ts: Date; meta: unknown }[],
+  now = new Date(),
+  firstPaidAt: Date | null = null,
+) {
+  const interval = p.billingInterval === "year" ? ("year" as const) : ("month" as const);
+  const sentNotices = notices.map((n) => ({ at: n.ts.toISOString(), renewsOn: (n.meta as { renewsOn?: string } | null)?.renewsOn ?? null }));
+  const none = { paused: false, pausedUntil: null, firstPaymentAt: null, firstPaymentSource: null };
+  if (p.status === "CANCELLED" || p.status === "PENDING" || !p.activatedAt) {
+    return { interval, at: null, source: null, endsAt: p.cancelEffectiveAt?.toISOString() ?? p.cancelledAt?.toISOString() ?? null, noticeDueAt: null, notices: sentNotices, ...none };
+  }
+  if (p.status === "PAUSED") {
+    return { interval, at: null, source: null, endsAt: p.cancelEffectiveAt?.toISOString() ?? null, noticeDueAt: null, notices: sentNotices, ...none, paused: true, pausedUntil: p.pausedUntil?.toISOString() ?? null };
+  }
+  const first = p.coolingOffEndsAt ?? p.activatedAt;
+  const stored = p.renewsAt && p.renewsAt > now ? p.renewsAt : null;
+  let at: Date;
+  let source: "stripe" | "worked_out" | "after_first_payment";
+  let firstPayment: { at: Date; source: "stripe" | "worked_out" } | null = null;
+  const firstCollection = stored ?? first;
+  if (interval === "year" && !firstPaidAt && !p.paymentsCleared && firstCollection > now) {
+    firstPayment = { at: firstCollection, source: stored ? "stripe" : "worked_out" };
+    at = addMonths(firstCollection, 12);
+    source = "after_first_payment";
+  } else {
+    at = stored ?? nextRenewal(first, interval, now);
+    source = stored ? "stripe" : "worked_out";
+  }
+  const ending = Boolean(p.cancelEffectiveAt && p.cancelEffectiveAt <= at);
+  const firstStillDue = firstPayment && !(p.cancelEffectiveAt && p.cancelEffectiveAt <= firstPayment.at);
+  return {
+    interval,
+    at: ending ? null : at.toISOString(),
+    source: ending ? null : source,
+    endsAt: p.cancelEffectiveAt?.toISOString() ?? null,
+    noticeDueAt: interval === "year" && !ending ? new Date(at.getTime() - RENEWAL_NOTICE_DAYS * DAY_MS).toISOString() : null,
+    notices: sentNotices,
+    paused: false,
+    pausedUntil: null,
+    firstPaymentAt: firstStillDue ? firstPayment!.at.toISOString() : null,
+    firstPaymentSource: firstStillDue ? firstPayment!.source : null,
   };
 }
 
@@ -494,6 +570,7 @@ async function customerPayments(subscriptionIds: string[]) {
   return rows.map((r) => ({
     id: r.id,
     status: r.type === "invoice.paid" ? ("paid" as const) : ("failed" as const),
+    trial: r.type === "invoice.paid" && Number(r.amount ?? 0) === 0,
     amountPence: Number(r.amount ?? 0),
     feePence: r.fee === null ? null : Number(r.fee),
     at: r.at ? new Date(Number(r.at) * 1000).toISOString() : r.created.toISOString(),
@@ -563,7 +640,7 @@ export async function customerActivity(id: string, q: { page: number; size: numb
       }),
     ...(HIDE_ZERO_INVOICES ? invoices.filter((i) => i.amountPence > 0) : invoices).map((i) => ({
       id: `invoice:${i.id}`,
-      name: i.status === "paid" ? "payment_confirmed" : "payment_failed",
+      name: i.trial ? "trial_invoice" : i.status === "paid" ? "payment_confirmed" : "payment_failed",
       at: new Date(i.at),
       actor: { type: "SYSTEM" as const, id: null, name: null },
       detail: detail({ amountPence: i.amountPence }),

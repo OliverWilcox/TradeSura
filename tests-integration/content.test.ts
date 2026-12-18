@@ -42,7 +42,7 @@ describe("the list of reasons", () => {
     expect(res.status).toBe(200);
     expect(res.body.items.map((r: { reason: string; label: string; edited: boolean; active: boolean; shipped: boolean }) => [r.reason, r.label, r.edited, r.active, r.shipped])).toEqual([
       ["new_boiler", "New boiler fitted", false, true, true],
-      ["breakdown", "Breakdown / repair", false, true, true],
+      ["breakdown", "Repair", false, true, true],
       ["yearly_service", "Yearly service", false, true, true],
       ["landlord", "Landlord safety check", false, true, true],
       ["other", "Other work", false, true, true],
@@ -111,6 +111,35 @@ describe("a reason's content", () => {
     expect(await prisma.visitReasonContent.count()).toBe(0);
   });
 
+  it("keeps cover, breakdown and emergency out of every reason's label (Engineer 6.3.2)", async () => {
+    const repair = (over: Record<string, unknown>) => call(save, { method: "PUT", params: at({ reason: "breakdown", variant: "A" }), body: saveBody({ label: "Repair", ...over }) });
+    const label = await repair({ label: "Breakdown / repair" });
+    expect(label.status).toBe(400);
+    expect(label.body.error.message).toMatch(/6\.3\.2/);
+    expect(label.body.error.fields).toEqual({ label: ['"Breakdown" isn\'t allowed in a reason\'s label.'] });
+    expect((await repair({ label: "Brokendown boiler" })).body.error.fields.label[0]).toMatch(/"Brokendown"/);
+    expect((await repair({ label: "Boiler broken down" })).status).toBe(400);
+    expect((await call(save, { method: "PUT", params: at({ reason: "landlord", variant: "A" }), body: saveBody({ label: "Landlord cover" }) })).body.error.fields.label[0]).toMatch(/cover/);
+    const emergency = await call(save, { method: "PUT", params: at({ reason: "new_boiler", variant: "A" }), body: saveBody({ label: "Emergency call-out" }) });
+    expect(emergency.status).toBe(400);
+    expect(emergency.body.error.fields.label[0]).toBe('"Emergency" isn\'t allowed in a reason\'s label.');
+    expect((await repair({ headline: "Emergency call-outs sorted" })).body.error.fields.headline[0]).toMatch(/emergency/i);
+    const added = await call(add, { body: { label: "Breakdown visit" } });
+    expect(added.status).toBe(400);
+    expect(added.body.error.fields.label[0]).toBe("\"Breakdown\" isn't allowed in a reason's label.");
+    expect((await call(add, { body: { label: "Boiler recovery check" } })).status).toBe(200);
+  });
+
+  it("reads older repair wording that names a breakdown as the shipped wording", async () => {
+    await prisma.visitReasonContent.create({
+      data: { reason: "breakdown", variant: "A", label: "Breakdown / repair", headline: "Breakdown? We're first out", worries: ["Who do I call in an emergency?"], messages: ["Your plan books a yearly service."], graphicKey: "repair", benefitOrder: [], preselect: "top", followUp2d: "Hi {first}: {link}", followUp7d: "Hi {first}: {link}", weight: 1, sortOrder: 1 },
+    });
+    const content = await reasonContent("breakdown", "x");
+    expect(content).toMatchObject({ label: "Repair", headline: "Glad it's sorted. Let's keep it that way", messages: ["Your plan books a yearly service."], followUp2d: "Hi {first}: {link}" });
+    expect(content.worries).not.toContain("Who do I call in an emergency?");
+    expect((await reasonList()).find((r) => r.reason === "breakdown")?.label).toBe("Repair");
+  });
+
   it("needs content:write to change and content:read to see", async () => {
     expect((await call(detail, { params: at({ reason: "other" }), as: withPermissions("content:read") })).status).toBe(200);
     expect((await call(detail, { params: at({ reason: "other" }), as: withPermissions("engineers:read") })).status).toBe(403);
@@ -129,7 +158,7 @@ describe("split tests", () => {
     expect(added.body.variants[1].headline).toBe("Glad it's sorted. Let's keep it that way");
     expect((await reasonContent("breakdown", "x")).variant).toBe("A");
 
-    await call(save, { method: "PUT", params: at({ reason: "breakdown", variant: "B" }), body: saveBody({ label: "Breakdown / repair", headline: "First in the diary next time" }) });
+    await call(save, { method: "PUT", params: at({ reason: "breakdown", variant: "B" }), body: saveBody({ label: "Repair", headline: "First in the diary next time" }) });
     const even = await call(split, { method: "PUT", params: at({ reason: "breakdown" }), body: { weights: [{ variant: "A", weight: 50 }, { variant: "B", weight: 50 }] } });
     expect(even.status).toBe(200);
     expect(even.body.variants.map((v: { variant: string; share: number }) => [v.variant, v.share])).toEqual([["A", 50], ["B", 50]]);
@@ -193,7 +222,7 @@ describe("conversion by reason", () => {
     expect(res.body.rows).toEqual([
       { reason: "new_boiler", label: "New boiler fitted", variant: "A", offers: 4, viewed: 3, joined: 1, thinking: 2, joinedLater: 1 },
       { reason: "new_boiler", label: "New boiler fitted", variant: "B", offers: 1, viewed: 1, joined: 0, thinking: 1, joinedLater: 0 },
-      { reason: "breakdown", label: "Breakdown / repair", variant: "A", offers: 1, viewed: 1, joined: 0, thinking: 1, joinedLater: 0 },
+      { reason: "breakdown", label: "Repair", variant: "A", offers: 1, viewed: 1, joined: 0, thinking: 1, joinedLater: 0 },
     ]);
     expect((await call(report, { query: { from: "2026-11-01", to: "2026-12-01" } })).status).toBe(400);
   });

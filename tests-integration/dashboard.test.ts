@@ -9,7 +9,7 @@ import { GET as coreRoute } from "@/app/api/admin/v1/dashboard/core/route";
 import { GET as waitingRoute } from "@/app/api/admin/v1/dashboard/waiting/route";
 import { GET as engineersRoute } from "@/app/api/admin/v1/engineers/route";
 import { call, CHECKER, resetDb } from "./helpers";
-import { makeCustomer, makeEngineer, makePlan } from "./factories";
+import { makeCustomer, makeEngineer, makePlan, payInvoice } from "./factories";
 
 // The dashboard's sections from real rows, over July 2026 in UK time:
 // 00:00 1 July to 00:00 1 August (both BST, so 23:00 UTC the day before).
@@ -57,13 +57,16 @@ describe("dashboard headline numbers", () => {
         { name: "offer_sent", actorType: "ENGINEER", actorId: e.id, ts: new Date("2026-07-28"), meta: { planId: p2.id, channel: "sms" } },
       ],
     });
+    await payInvoice(p1.id, new Date("2026-07-27"));
 
     const s = (await call(statsRoute, { query: JULY })).body;
     expect(s).toMatchObject({
-      offers: { delivered: 2, failed: 0, unconfirmed: 0 },
+      offers: { total: 2, delivered: 2, failed: 0, unconfirmed: 0, shown: 0 },
       conversion: { sent: 2, converted: 1, rate: 0.5 },
       plansLive: 1, // c3's ended mid-July
       customers: 1,
+      customersPaying: 1,
+      customersInCoolingOff: 0,
       active: 1,
       live: { atEnd: 2, wentLive: 0 },
     });
@@ -74,7 +77,8 @@ describe("dashboard headline numbers", () => {
     const day = 86_400_000;
     const withCustomer = async (data: Parameters<typeof makeEngineer>[0], plan: Parameters<typeof makePlan>[2]) => {
       const e = await makeEngineer({ gasSafeVerifiedAt: new Date(now - 60 * day), ...data });
-      await makePlan(e.id, (await makeCustomer(e.id)).id, plan);
+      const p = await makePlan(e.id, (await makeCustomer(e.id)).id, plan);
+      await payInvoice(p.id, new Date(now - 5 * day));
       return e;
     };
     const paying = { activatedAt: new Date(now - 10 * day), mandateStatus: "active" };
@@ -84,16 +88,22 @@ describe("dashboard headline numbers", () => {
     await withCustomer({ pausedAt: new Date(now - 2 * day) }, paying);
     await withCustomer({ bannedAt: new Date(now - 2 * day) }, paying);
     const noReadCard = await makeEngineer({ gasSafeVerifiedAt: new Date(now - 60 * day) }, { cardRead: false });
-    await makePlan(noReadCard.id, (await makeCustomer(noReadCard.id)).id, paying);
+    await payInvoice((await makePlan(noReadCard.id, (await makeCustomer(noReadCard.id)).id, paying)).id, new Date(now - 5 * day));
+    const inCoolingOff = await makeEngineer({ gasSafeVerifiedAt: new Date(now - 60 * day) });
+    await makePlan(inCoolingOff.id, (await makeCustomer(inCoolingOff.id)).id, { ...paying, activatedAt: new Date(now - 2 * day), coolingOffEndsAt: new Date(now + 12 * day) });
+    const lateFirstPayment = await makeEngineer({ gasSafeVerifiedAt: new Date(now - 60 * day) });
+    await makePlan(lateFirstPayment.id, (await makeCustomer(lateFirstPayment.id)).id, { ...paying, activatedAt: new Date(now - 20 * day), coolingOffEndsAt: new Date(now - 6 * day) });
 
     const range = { from: new Date(now - 30 * day).toISOString(), to: new Date(now + 12 * 3_600_000).toISOString() };
     const stats = (await call(statsRoute, { query: range })).body;
     const list = (await call(engineersRoute, { query: { active: "yes" } })).body;
     expect(stats.active).toBe(1);
+    expect(stats.customersInCoolingOff).toBe(1);
+    expect(stats.customersAwaitingPayment).toBe(1);
     expect(list.total).toBe(1);
     expect(list.items[0]).toMatchObject({ id: payer.id, status: "live", active: true, payingCustomers: 1 });
-    expect(stats.live.atEnd).toBe(3);
-    expect((await call(engineersRoute, { query: { status: "live" } })).body.total).toBe(3);
+    expect(stats.live.atEnd).toBe(5);
+    expect((await call(engineersRoute, { query: { status: "live" } })).body.total).toBe(5);
   });
 
   it("count a customer only once their mandate is set up, as the Prisma query did", async () => {
@@ -211,8 +221,32 @@ describe("dashboard health", () => {
 
     const h = (await call(healthRoute, { query: JULY })).body;
     // On a plan on 1 July: `live` and `gone` (the failing one started in October).
-    expect(h.cancellations).toEqual({ count: 1, rate: 0.5, activeAtStart: 2, topReasons: [{ reason: "Moving house", count: 1 }] });
+    expect(h.cancellations).toMatchObject({ count: 1, rate: 0.5, activeAtStart: 2, topReasons: [{ reason: "Moving house", count: 1 }] });
+    expect(h.cancellations.items).toEqual([
+      {
+        planId: plan.id,
+        ref: plan.ref,
+        customer: { id: gone.id, name: `${gone.firstName} ${gone.lastName}` },
+        engineer: { id: e.id, business: e.tradingName },
+        cancelledAt: "2026-07-10T00:00:00.000Z",
+        inCoolingOff: false,
+        reason: "Moving house",
+      },
+    ]);
     expect(h.failed).toMatchObject({ count: 1, failedPence: 2500, recovered: 1, outstanding: 0, recoveryRate: 1 });
+  });
+
+  it("counts and lists a plan cancelled in cooling-off, but not one that never went live", async () => {
+    const e = await makeEngineer();
+    const c = await makeCustomer(e.id);
+    await makePlan(e.id, c.id, { activatedAt: new Date("2026-07-05"), mandateStatus: "active" });
+    const early = await makePlan(e.id, c.id, { activatedAt: new Date("2026-07-02"), coolingOffEndsAt: new Date("2026-07-16"), cancelledAt: new Date("2026-07-08"), status: "CANCELLED" });
+    await makePlan(e.id, (await makeCustomer(e.id)).id, { activatedAt: null, cancelledAt: new Date("2026-07-09"), status: "CANCELLED" });
+
+    const h = (await call(healthRoute, { query: JULY })).body;
+    expect(h.cancellations.count).toBe(1);
+    expect(h.cancellations.items).toHaveLength(1);
+    expect(h.cancellations.items[0]).toMatchObject({ planId: early.id, inCoolingOff: true, reason: null, customer: { id: c.id } });
   });
 });
 

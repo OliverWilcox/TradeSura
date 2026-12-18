@@ -134,6 +134,7 @@ export async function sendPriceReview(opts: {
       await sendEmail({
         to: plan.customer.email,
         replyTo: plan.engineer.email,
+        notice: { customerId: plan.customerId, planId: plan.id, kind: "price_review" },
         subject: `Your ${brand} care plan price is changing (${plan.ref})`,
         html: `<p>Hi ${plan.customer.firstName},</p>
 <p>${brand} has reviewed their care plan prices. Your ${plan.tier?.name ?? ""} plan (${plan.ref}) will change:</p>

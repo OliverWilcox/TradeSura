@@ -9,7 +9,7 @@ const m = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({
   prisma: {
     engineer: { findUniqueOrThrow: vi.fn(async () => ({ tradingName: "MW Heating", slug: "mw-heating" })) },
-    customer: { findFirst: vi.fn(async () => null) },
+    customer: { findFirst: vi.fn(async () => null), findUnique: vi.fn(async () => null) },
     outboundSms: { create: m.create, update: vi.fn(async () => ({})) },
   },
 }));

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
+import { checkWording } from "@/lib/compliance/blocklist";
 
 // 30 Oct update §6 — "the app does the selling". The installer picks why
 // they were there (one tap, required) and everything the customer then sees
@@ -12,7 +13,9 @@ import { prisma } from "@/lib/db";
 // Customer-facing text stays inside the plan-wording rules (CLAUDE.md
 // compliance 1): maintenance and priority only — tests/visit-reasons.test.ts
 // runs every default through lib/compliance/blocklist.ts. The installer's
-// button label is the one exception ("Breakdown / repair" is what he did).
+// button label is held to the same list, so no reason names cover,
+// breakdowns or emergencies (Engineer 6.3.2); stored wording that fails it
+// reads as the shipped wording.
 
 export const VISIT_REASONS = ["new_boiler", "breakdown", "yearly_service", "landlord", "other"] as const;
 export type VisitReason = (typeof VISIT_REASONS)[number];
@@ -60,7 +63,7 @@ const DEFAULTS: Record<VisitReason, Omit<ReasonContent, "reason" | "variant">> =
       "Hi {first}, {engineer} again. Your new boiler's warranty usually needs a yearly service. My plan takes care of it for a small monthly amount: {link}",
   },
   breakdown: {
-    label: "Breakdown / repair",
+    label: "Repair",
     headline: "Glad it's sorted. Let's keep it that way",
     worries: [
       "Will it happen again?",
@@ -137,6 +140,37 @@ const DEFAULTS: Record<VisitReason, Omit<ReasonContent, "reason" | "variant">> =
   },
 };
 
+const allowed = (text: string) => checkWording(text).ok;
+const BROKEN_DOWN = /\bbr(?:oken|eaks?|oke)[\s-]*down\b/i;
+
+const refused = (text: string) => !checkWording(text).ok || BROKEN_DOWN.test(text);
+
+export function labelProblem(label: string): string | null {
+  const check = checkWording(label);
+  if (check.ok && !BROKEN_DOWN.test(label)) return null;
+  const words = label.split(/\s+/).filter(Boolean);
+  for (let n = 1; n <= Math.min(3, words.length); n++) {
+    for (let i = 0; i + n <= words.length; i++) {
+      const piece = words.slice(i, i + n).join(" ").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+      if (piece && refused(piece)) return piece;
+    }
+  }
+  return check.ok ? "broken down" : check.phrase;
+}
+
+function withoutCoverWords(reason: string, content: ReasonContent): ReasonContent {
+  const base = isVisitReason(reason) ? DEFAULTS[reason] : DEFAULTS.other;
+  return {
+    ...content,
+    label: labelProblem(content.label) === null ? content.label : base.label,
+    headline: allowed(content.headline) ? content.headline : base.headline,
+    worries: content.worries.every(allowed) ? content.worries : base.worries,
+    messages: content.messages.every(allowed) ? content.messages : base.messages,
+    followUp2d: allowed(content.followUp2d) ? content.followUp2d : base.followUp2d,
+    followUp7d: allowed(content.followUp7d) ? content.followUp7d : base.followUp7d,
+  };
+}
+
 export function isVisitReason(v: unknown): v is VisitReason {
   return typeof v === "string" && (VISIT_REASONS as readonly string[]).includes(v);
 }
@@ -166,7 +200,7 @@ const strings = (v: unknown, fallback: string[]): string[] =>
 
 function fromRow(r: Row): ReasonContent {
   const base = isVisitReason(r.reason) ? DEFAULTS[r.reason] : DEFAULTS.other;
-  return {
+  return withoutCoverWords(r.reason, {
     reason: r.reason,
     variant: r.variant,
     label: r.label || base.label,
@@ -180,7 +214,12 @@ function fromRow(r: Row): ReasonContent {
       : base.preselect,
     followUp2d: r.followUp2d || base.followUp2d,
     followUp7d: r.followUp7d || base.followUp7d,
-  };
+  });
+}
+
+export function safeLabel(reason: string, label: string): string {
+  if (labelProblem(label) === null) return label;
+  return isVisitReason(reason) ? DEFAULTS[reason].label : DEFAULTS.other.label;
 }
 
 /**
@@ -205,7 +244,7 @@ export async function reasonList(): Promise<{ reason: string; label: string }[]>
   const fromAdmin = new Map<string, { label: string; sortOrder: number; active: boolean }>();
   for (const r of rows) {
     const seen = fromAdmin.get(r.reason);
-    if (!seen) fromAdmin.set(r.reason, { label: r.label, sortOrder: r.sortOrder, active: r.active });
+    if (!seen) fromAdmin.set(r.reason, { label: safeLabel(r.reason, r.label), sortOrder: r.sortOrder, active: r.active });
     else if (r.active) seen.active = true;
   }
   const list: { reason: string; label: string; sortOrder: number }[] = [];

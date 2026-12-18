@@ -97,3 +97,24 @@ export async function makePlan(engineerId: string, customerId: string, data: Par
     },
   });
 }
+
+let invoices = 0;
+export async function payInvoice(planId: string, paidAt: Date, amountPence = 1500) {
+  const i = ++invoices;
+  return prisma.stripeWebhookEvent.create({
+    data: {
+      id: `evt_paid_${i}`,
+      type: "invoice.paid",
+      payload: {
+        data: {
+          object: {
+            id: `in_paid_${i}`,
+            amount_paid: amountPence,
+            status_transitions: { paid_at: Math.floor(paidAt.getTime() / 1000) },
+            parent: { subscription_details: { subscription: `sub_paid_${i}`, metadata: { planId } } },
+          },
+        },
+      },
+    },
+  });
+}

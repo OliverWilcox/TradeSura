@@ -73,11 +73,11 @@ describe("the client's dashboard", () => {
     expect(money.body.period.feePence).toBe(240);
     expect(computeApplicationFeePence(1200)).toBe(240);
 
-    // 2 plans live, 2 customers; 2.2: one engineer sent a delivered offer in the last 7 days.
-    expect(stats.body).toMatchObject({ plansLive: 2, customers: 2, active: 1 });
+    // 2 plans live, 2 customers; one engineer with a customer whose collection cleared (Sam is in cooling-off).
+    expect(stats.body).toMatchObject({ plansLive: 2, customers: 2, customersPaying: 1, customersInCoolingOff: 1, active: 1 });
 
-    // 2.5: the WhatsApp offer that never went isn't in the headline.
-    expect(stats.body.offers).toEqual({ delivered: 2, failed: 0, unconfirmed: 1 });
+    // 2.5: the WhatsApp offer that never went is counted, but not as delivered or in the conversion.
+    expect(stats.body.offers).toEqual({ total: 3, delivered: 2, failed: 0, unconfirmed: 1, shown: 0 });
     expect(stats.body.conversion).toEqual({ sent: 2, converted: 2, rate: 1 });
 
     // 2.7: the testers' "Letter" sign-ups are test data, so no letters.
@@ -234,14 +234,17 @@ describe("the client's lists", () => {
 });
 
 describe("a customer's record", () => {
-  it("hides the £0 trial invoices and never counts them as a first payment", async () => {
+  it("lists the £0 trial invoices as trial invoices and never counts them as a first payment", async () => {
     const f = await clientFixture();
     const sam = (await call(customerRoute, { params: { customerId: f.sam.id } })).body;
-    expect(sam.payments).toEqual([]);
-    expect(sam.zeroInvoicesHidden).toBe(1);
+    expect(sam.payments).toEqual([expect.objectContaining({ id: "in_trial_sam", amountPence: 0, status: "paid", trial: true })]);
+    expect(sam.zeroInvoicesHidden).toBe(0);
     expect(sam.firstPaymentAt).toBeNull();
     const oliver = (await call(customerRoute, { params: { customerId: f.oliver.id } })).body;
-    expect(oliver.payments.map((p: { amountPence: number }) => p.amountPence)).toEqual([1200]);
+    expect(oliver.payments.map((p: { amountPence: number; trial: boolean }) => [p.amountPence, p.trial])).toEqual([
+      [1200, false],
+      [0, true],
+    ]);
     expect(oliver).toMatchObject({ status: "active", source: "offer_link", firstPaymentAt: "2026-10-29T09:00:00.000Z" });
   });
 
@@ -258,11 +261,12 @@ describe("a customer's record", () => {
     });
     await prisma.cancelRequest.create({ data: { planId: f.oliverPlan.id, engineerId: f.md.id, reason: "too_expensive", offer: "cheaper_plan", outcome: "cancelled", createdAt: new Date("2026-10-29T12:00:00Z") } });
     const items = (await call(customerActivityRoute, { params: { customerId: f.oliver.id } })).body.items;
-    // The payment is the invoice (the £0 trial left out); "plan started" comes from the plan.
-    expect(items.map((i: { name: string }) => i.name)).toEqual(["plan_cancelled", "engineer_alerted", "cancel_requested", "payment_confirmed", "mandate_active", "plan_live", "signup_opened", "offer_sent"]);
+    // The payment is the invoice, the £0 trial named as one; "plan started" comes from the plan.
+    expect(items.map((i: { name: string }) => i.name)).toEqual(["plan_cancelled", "engineer_alerted", "cancel_requested", "payment_confirmed", "mandate_active", "trial_invoice", "plan_live", "signup_opened", "offer_sent"]);
     expect(items[2].detail).toMatchObject({ reason: "too_expensive", offer: "cheaper_plan", outcome: "cancelled" });
     expect(items[3]).toMatchObject({ id: "invoice:in_oliver_1", detail: { amountPence: 1200 } });
-    expect(items[7].detail.channel).toBe("sms");
+    expect(items[5]).toMatchObject({ detail: { amountPence: 0 } });
+    expect(items[8].detail.channel).toBe("sms");
   });
 
   // QA-04: the app records only the first payment as an event; the timeline lists what the payment history lists.
@@ -283,7 +287,9 @@ describe("a customer's record", () => {
     ]);
     const items: { name: string; at: string; detail: { amountPence: number | null } }[] = activity.body.items;
     const shown = (name: string) => items.filter((i) => i.name === name).map((i) => [i.at, i.detail.amountPence]);
-    const history = (status: string) => record.body.payments.filter((p: { status: string }) => p.status === status).map((p: { at: string; amountPence: number }) => [p.at, p.amountPence]);
+    const history = (status: string) =>
+      record.body.payments.filter((p: { status: string; trial: boolean }) => p.status === status && !p.trial).map((p: { at: string; amountPence: number }) => [p.at, p.amountPence]);
+    expect(shown("trial_invoice")).toEqual(record.body.payments.filter((p: { trial: boolean }) => p.trial).map((p: { at: string }) => [p.at, 0]));
     expect(shown("payment_confirmed")).toEqual(history("paid"));
     expect(shown("payment_confirmed")).toHaveLength(2);
     expect(shown("payment_failed")).toEqual(history("failed"));

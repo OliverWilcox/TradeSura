@@ -39,8 +39,14 @@ export function chargePence(priceMonthlyPence: number, interval: BillingInterval
   return billingIntervalOf(interval) === "year" ? yearlyPricePence(priceMonthlyPence) : priceMonthlyPence;
 }
 
+const londonDayParts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" });
+const londonHour = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", hourCycle: "h23" });
+
 export function coolingOffEnd(from: Date): Date {
-  return new Date(from.getTime() + COOLING_OFF_DAYS * 24 * 60 * 60 * 1000);
+  const p = Object.fromEntries(londonDayParts.formatToParts(from).map((x) => [x.type, x.value]));
+  const nextDay = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day) + COOLING_OFF_DAYS + 1);
+  const offsetHours = londonHour.format(new Date(nextDay)) === "01" ? 1 : 0;
+  return new Date(nextDay - offsetHours * 60 * 60 * 1000 - 1);
 }
 
 export function poundsLabel(pence: number): string {

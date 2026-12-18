@@ -2,15 +2,21 @@ import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { addDays, daysBetween, ukDay, ukMidnight, weekStart } from "@/lib/admin/time";
 import { bounded, shared } from "@/lib/admin-api/db";
+import { displayName } from "@/lib/engineer";
 import {
   FUNNEL_STEPS,
-  activeEngineerIds,
   funnelOf,
   liveEngineerCount,
+  liveEngineerIds,
+  livePlansAt,
   milestones,
   offerCounts,
-  offers,
+  offersMade,
   paymentTotals,
+  refunds,
+  claims,
+  payingCustomersOf,
+  unpaidCustomersOf,
   payments,
   realPlanWhere,
   testMarks,
@@ -62,7 +68,7 @@ export async function core(now: Date, weeks = 12) {
   const starts = [...Array.from({ length: weeks }, (_, i) => addDays(thisWeek, -7 * (weeks - i))), thisWeek];
   const ends = starts.map((w, i) => (i === weeks ? now : ukMidnight(addDays(w, 7))));
   const [sent, engineers] = await Promise.all([
-    offers(marks, { from: ukMidnight(starts[0]), to: now }),
+    offersMade(marks, { from: ukMidnight(starts[0]), to: now }),
     Promise.all(ends.map((end) => liveEngineerCount(marks, end))),
   ]);
   const delivered = sent.filter((o) => o.delivery === "delivered");
@@ -86,26 +92,30 @@ export async function core(now: Date, weeks = 12) {
  */
 export async function stats(range: Range) {
   const marks = await testMarks();
-  const [cohort, liveAtEnd, wentLive, active, plansLive, customers, sent] = await Promise.all([
+  const [cohort, liveAtEnd, wentLive, live, plansLive, customers, sent, onPlans] = await Promise.all([
     milestones(marks, { signedUp: range }),
     liveEngineerCount(marks, range.to),
     wentLiveCount(marks, range),
-    activeEngineerIds(marks, range.to),
+    liveEngineerIds(marks, range.to),
     prisma.plan.count({ where: { ...liveAt(range.to), ...realPlanWhere(marks) } }),
     customersOnPlans(range.to, marks),
-    offers(marks, range),
+    offersMade(marks, range),
+    livePlansAt(marks, range.to),
   ]);
+  const paying = payingCustomersOf(onPlans);
+  const unpaid = unpaidCustomersOf(onPlans);
   const delivered = sent.filter((o) => o.delivery === "delivered");
-  const converted = delivered.length
-    ? await prisma.plan.count({ where: { id: { in: delivered.map((o) => o.planId) }, activatedAt: { not: null } } })
-    : 0;
+  const converted = delivered.filter((o) => o.activatedAt).length;
   return {
     signups: cohort.size,
     live: { atEnd: liveAtEnd, wentLive },
-    active: active.size,
+    active: [...live].filter((id) => (paying.get(id) ?? 0) > 0).length,
     plansLive,
     customers,
-    offers: offerCounts(sent),
+    customersPaying: [...paying.values()].reduce((n, v) => n + v, 0),
+    customersInCoolingOff: unpaid.coolingOff,
+    customersAwaitingPayment: unpaid.awaitingPayment,
+    offers: { ...offerCounts(sent), shown: sent.filter((o) => o.channel === "show").length },
     conversion: { sent: delivered.length, converted, rate: delivered.length ? converted / delivered.length : 0 },
   };
 }
@@ -172,7 +182,10 @@ export function money(range: Range, now: Date, months = 6) {
 async function moneyFrom(range: Range, firstMonth: string, months: number) {
   const marks = await testMarks();
   const monthsFrom = ukMidnight(`${firstMonth}-01`);
-  const paid = await payments(marks, { from: monthsFrom < range.from ? monthsFrom : range.from });
+  const since = monthsFrom < range.from ? monthsFrom : range.from;
+  const [paid, refunded, claimed] = await Promise.all([payments(marks, { from: since }), refunds(marks, { from: since }), claims(marks, { from: since })]);
+  const inMonth = (month: string) => (d: Date) => ukDay(d).slice(0, 7) === month;
+  const inRange = (d: Date) => d >= range.from && d < range.to;
   const keys = Array.from({ length: months }, (_, i) => {
     const d = new Date(`${firstMonth}-01T12:00:00Z`);
     d.setUTCMonth(d.getUTCMonth() + i);
@@ -184,8 +197,11 @@ async function moneyFrom(range: Range, firstMonth: string, months: number) {
     prisma.referralEarning.aggregate({ where: { ...realReferral, transferId: null }, _sum: { amountPence: true } }),
   ]);
   return {
-    months: keys.map((month) => ({ month, ...withShares(paymentTotals(paid.filter((p) => ukDay(p.paidAt).slice(0, 7) === month))) })),
-    period: withShares(paymentTotals(paid.filter((p) => p.paidAt >= range.from && p.paidAt < range.to))),
+    months: keys.map((month) => ({
+      month,
+      ...withShares(paymentTotals(paid.filter((p) => inMonth(month)(p.paidAt)), refunded.filter((r) => inMonth(month)(r.at)), claimed.filter((c) => inMonth(month)(c.at)))),
+    })),
+    period: withShares(paymentTotals(paid.filter((p) => inRange(p.paidAt)), refunded.filter((r) => inRange(r.at)), claimed.filter((c) => inRange(c.at)))),
     referrals: { earnedPence: earned._sum.amountPence ?? 0, owedPence: owed._sum.amountPence ?? 0 },
   };
 }
@@ -202,12 +218,24 @@ const REASON_LABELS: Record<string, string> = {
   other: "Other",
 };
 
+export const CANCELLATIONS_LISTED = 50;
+
 export async function health({ from, to }: Range) {
   const marks = await testMarks();
   const [cancelled, activeAtStart, failed] = await Promise.all([
     prisma.plan.findMany({
-      where: { cancelledAt: { gte: from, lt: to }, ...realPlanWhere(marks) },
-      select: { cancellations: { orderBy: { createdAt: "desc" }, take: 1, select: { reason: true } } },
+      where: { cancelledAt: { gte: from, lt: to }, activatedAt: { not: null }, ...realPlanWhere(marks) },
+      orderBy: { cancelledAt: "desc" },
+      select: {
+        id: true,
+        ref: true,
+        customerId: true,
+        cancelledAt: true,
+        coolingOffEndsAt: true,
+        customer: { select: { firstName: true, lastName: true } },
+        engineer: { select: { id: true, tradingName: true, legalName: true, slug: true } },
+        cancellations: { orderBy: { createdAt: "desc" }, take: 1, select: { reason: true } },
+      },
     }),
     customersOnPlans(from, marks),
     prisma.plan.findMany({
@@ -228,6 +256,15 @@ export async function health({ from, to }: Range) {
       count: cancelled.length,
       rate: activeAtStart ? cancelled.length / activeAtStart : 0,
       activeAtStart,
+      items: cancelled.slice(0, CANCELLATIONS_LISTED).map((p) => ({
+        planId: p.id,
+        ref: p.ref,
+        customer: { id: p.customerId, name: `${p.customer.firstName} ${p.customer.lastName}`.trim() },
+        engineer: { id: p.engineer.id, business: displayName(p.engineer) },
+        cancelledAt: p.cancelledAt!.toISOString(),
+        inCoolingOff: Boolean(p.coolingOffEndsAt && p.cancelledAt! <= p.coolingOffEndsAt),
+        reason: REASON_LABELS[p.cancellations[0]?.reason ?? ""] ?? null,
+      })),
       topReasons: [...reasons].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)).slice(0, 5),
     },
     failed: {

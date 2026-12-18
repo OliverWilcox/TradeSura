@@ -5,7 +5,18 @@ import { appUrl } from "@/lib/app-url";
 
 const MAX_LETTERS = 10;
 
+const SPECIAL_LETTERS: Record<string, string> = { ß: "ss", æ: "ae", Æ: "AE", ø: "o", Ø: "O", œ: "oe", Œ: "OE", ł: "l", Ł: "L", đ: "d", Đ: "D", ð: "d", Ð: "D", þ: "th", Þ: "TH", ı: "i", ħ: "h", Ħ: "H" };
+
+export function plainLetters(s: string): string {
+  return s
+    .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
+    .replace(/[ßæÆøØœŒłŁđĐðÐþÞıħĦ]/g, (c) => SPECIAL_LETTERS[c] ?? c);
+}
+
 export function codeStem(e: { lastName: string | null; tradingName: string | null; legalName: string | null }): string {
+  const plain = (s: string | null) => (s === null ? null : plainLetters(s));
+  e = { lastName: plain(e.lastName), tradingName: plain(e.tradingName), legalName: plain(e.legalName) };
   const source = [e.lastName, e.tradingName, e.legalName].find((s) => (s ?? "").replace(/[^a-z]/gi, "").length >= 2) ?? "";
   const word = source.split(/[\s-]+/).find((w) => w.replace(/[^a-z]/gi, "").length >= 2) ?? "";
   return word.replace(/[^a-z]/gi, "").toUpperCase().slice(0, MAX_LETTERS) || "TS";

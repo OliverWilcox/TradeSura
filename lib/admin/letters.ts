@@ -58,7 +58,7 @@ export const notSignedUpWhere = (batch?: string) =>
 
 export const textableWhere = (batch?: string) => ({ ...notSignedUpWhere(batch), mobile: { not: null }, textConsentAt: { not: null } }) satisfies Prisma.ClaimCodeWhereInput;
 
-export async function listLetterBatches(): Promise<{ items: LetterBatch[] }> {
+export async function listLetterBatches(): Promise<{ items: LetterBatch[]; letterAnswersWithoutCode: number }> {
   const groups = await prisma.claimCode.groupBy({
     by: ["letterBatch"],
     _count: { _all: true, claimedAt: true, redeemedByEngineerId: true, suppressedAt: true },
@@ -107,7 +107,42 @@ export async function listLetterBatches(): Promise<{ items: LetterBatch[] }> {
       };
     }),
   );
-  return { items: items.sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt) || b.name.localeCompare(a.name)) };
+  const withCodes = new Set(groups.map((g) => g.letterBatch));
+  for (const b of info.values()) {
+    if (withCodes.has(b.name)) continue;
+    const postedOn = b.postedOn.toISOString().slice(0, 10);
+    items.push({
+      name: b.name,
+      area: b.area,
+      postedOn,
+      planned: b.letters,
+      reservedUntil: postedOn,
+      codes: 0,
+      claimed: 0,
+      signedUp: 0,
+      suppressed: 0,
+      unclaimed: 0,
+      notSignedUp: 0,
+      canText: 0,
+      texted: 0,
+      secondLetterFrom: addDays(postedOn, SECOND_LETTER_DAYS),
+      uploadedAt: b.createdAt.toISOString(),
+      uploadedBy: b.createdBy,
+    });
+  }
+  return {
+    items: items.sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt) || b.name.localeCompare(a.name)),
+    letterAnswersWithoutCode: await letterAnswersWithoutCode(),
+  };
+}
+
+export async function letterAnswersWithoutCode(): Promise<number> {
+  const [row] = await prisma.$queryRaw<{ n: bigint }[]>`
+    SELECT count(*) AS n FROM "Engineer" e
+    WHERE e."ownerId" IS NULL AND e."deletedAt" IS NULL AND e.attribution->>'heardVia' = 'letter'
+      AND NOT EXISTS (SELECT 1 FROM "ClaimCode" c WHERE c."redeemedByEngineerId" = e.id)
+      AND NOT EXISTS (SELECT 1 FROM "AdminTestMark" m WHERE m."subjectType" = 'engineer' AND m."subjectId" = e.id)`;
+  return Number(row?.n ?? 0);
 }
 
 const invalid = (field: string, message: string) => new AdminApiError(400, "VALIDATION", message, { [field]: [message] });

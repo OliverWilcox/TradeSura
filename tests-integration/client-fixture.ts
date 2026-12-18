@@ -72,6 +72,7 @@ export async function clientFixture() {
     priceMonthlyPence: 2299,
     mandateStatus: "active",
     activatedAt: at("2026-10-27T12:00:00Z"),
+    coolingOffEndsAt: at("2026-11-10T23:59:59.999Z"),
     createdAt: at("2026-10-27T10:00:00Z"),
     linkOpenedAt: at("2026-10-27T10:30:00Z"),
     stripeSubscriptionId: "sub_sam",

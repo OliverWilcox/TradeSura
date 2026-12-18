@@ -20,7 +20,7 @@ describe("default visit-reason content", () => {
   it("ships the five reasons from Matt's working list, in order", async () => {
     expect((await reasonList()).map((r) => r.label)).toEqual([
       "New boiler fitted",
-      "Breakdown / repair",
+      "Repair",
       "Yearly service",
       "Landlord safety check",
       "Other work",

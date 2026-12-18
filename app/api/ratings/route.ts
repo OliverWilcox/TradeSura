@@ -32,6 +32,8 @@ export async function GET() {
       reply: r.reply,
       repliedAt: r.repliedAt?.toISOString() ?? null,
       removedReason: r.removedAt ? r.removedReason : null,
+      held: Boolean(r.heldAt && !r.removedAt),
+      reported: Boolean(r.reportedAt && !r.reviewedAt && !r.removedAt),
     })),
   });
 }

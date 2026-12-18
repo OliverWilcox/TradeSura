@@ -89,6 +89,7 @@ export async function offerNearbyEngineers(engineerId: string): Promise<{ offere
     if (plan.customer.email) {
       await sendEmail({
         to: plan.customer.email,
+        notice: { customerId: plan.customerId, planId: plan.id, kind: "installer_left" },
         subject: `${brand} is leaving TradeSura: your care plan options`,
         html: `<p>Hi ${escapeHtml(plan.customer.firstName)},</p>
 <p>${escapeHtml(brand)} is no longer offering care plans through TradeSura.</p>

@@ -37,6 +37,7 @@ import {
   type TestMarks,
 } from "@/lib/admin/metrics";
 import { FOUNDING_RULES, foundingFor, foundingLabel, type FoundingStatus } from "@/lib/admin/founding";
+import { townChanged } from "@/lib/founding";
 import { formatAddress, postcodeOf, sameAddress, saveAddresses, tradingAddressOf, type PostalAddress } from "@/lib/addresses";
 
 /** No test marks: statuses for every row a record shows (test rows are labelled, not hidden). */
@@ -461,7 +462,7 @@ export async function getEngineer(id: string) {
     prisma.planTier.count({ where: { engineerId: id, status: "LIVE" } }),
     prisma.plan.aggregate({ where: { engineerId: id, status: "ACTIVE" }, _sum: { priceMonthlyPence: true } }),
     prisma.referralEarning.aggregate({ where: { referrerId: id }, _sum: { amountPence: true } }),
-    prisma.rating.aggregate({ where: { engineerId: id, ratedAt: { not: null }, removedAt: null }, _count: { _all: true }, _avg: { stars: true } }),
+    prisma.rating.aggregate({ where: { engineerId: id, ratedAt: { not: null }, removedAt: null, heldAt: null, stars: { not: null } }, _count: { _all: true }, _avg: { stars: true } }),
     prisma.planTier.findMany({
       where: { engineerId: id },
       orderBy: { sortOrder: "asc" },
@@ -795,7 +796,7 @@ export async function saveEngineerAddresses(admin: AdminPrincipal, id: string, i
   const e = await prisma.engineer.findFirst({ where: { id, ...live }, select: { ownerId: true } });
   if (!e) throw notFound("There's no engineer with that ID.");
   if (e.ownerId) throw conflict("Staff work from the business's addresses: change the owner's instead.");
-  return prisma.$transaction(async (tx) => {
+  const saved = await prisma.$transaction(async (tx) => {
     const saved = await saveAddresses(tx, id, input, { source: "admin", id: admin.id, name: admin.name });
     await adminEvent(
       admin,
@@ -803,8 +804,10 @@ export async function saveEngineerAddresses(admin: AdminPrincipal, id: string, i
       { engineerId: id, townBefore: saved.townBefore, town: saved.town, postChanged: saved.packAddressChanged, sameAsTrading: saved.correspondenceSameAsTrading, reason },
       tx,
     );
-    return { town: saved.town, townBefore: saved.townBefore, correspondenceSameAsTrading: saved.correspondenceSameAsTrading };
+    return saved;
   });
+  await townChanged(saved.townSlugBefore, saved.townSlug);
+  return { town: saved.town, townBefore: saved.townBefore, correspondenceSameAsTrading: saved.correspondenceSameAsTrading };
 }
 
 /** Payouts to the engineer's bank, from the payout.paid events Stripe sends for their Connect account. */

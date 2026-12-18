@@ -416,6 +416,7 @@ model Plan {
   // Section 3 — failed payment rescue.
   rescueCode              String?         @unique // tradesura.com/u/{code}
   paymentRecoveredAt      DateTime?
+  renewsAt                DateTime?
   passportId              String?
   passport                HomePassport?   @relation(fields: [passportId], references: [id])
   cancellations           CancelRequest[]
@@ -514,8 +515,10 @@ model OutboundSms {
   deliveredAt   DateTime?
   failedAt      DateTime?
   failureReason String?
+  customerId    String?
 
   @@index([status, sendAfter])
+  @@index([customerId, sendAfter])
 }
 
 // One cross-channel opt-out store (CLAUDE.md §Compliance 5): STOP/unsubscribe
@@ -602,6 +605,10 @@ model ReferralEarning {
   amountPence Int
   transferId  String? // Stripe transfer to the referrer, once sent
   createdAt   DateTime @default(now())
+  reversedAt     DateTime?
+  reversedPence  Int?
+  reversalId     String?
+  reversedReason String?
 
   @@index([referrerId, createdAt])
 }
@@ -762,9 +769,19 @@ model Rating {
   repliedAt       DateTime?
   removedAt       DateTime?
   removedReason   String?
+  reportedAt      DateTime?
+  reportReason    String?
+  reportedBy      String?
+  reportedByName  String?
+  heldAt          DateTime?
+  heldReason      String?
+  heldByName      String?
+  reviewedAt      DateTime?
+  reviewedByName  String?
   createdAt       DateTime       @default(now())
 
   @@index([engineerId, ratedAt])
+  @@index([reportedAt])
 }
 
 // 30 Oct update §7.7 — "Send me the details" on the customer plan page: a
@@ -1023,4 +1040,19 @@ model LetterBatch {
   createdById String?
   createdBy   String?
   createdAt   DateTime @default(now())
+}
+
+model OutboundEmail {
+  id         String   @id @default(cuid())
+  customerId String
+  planId     String?
+  kind       String
+  toEmail    String
+  subject    String
+  body       String
+  status     String
+  error      String?
+  createdAt  DateTime @default(now())
+
+  @@index([customerId, createdAt])
 }

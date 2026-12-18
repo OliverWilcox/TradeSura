@@ -24,6 +24,7 @@ async function engineerIn(
     town: townSlug === "holmfirth" ? "Holmfirth" : "Marsden",
     townSlug,
     gasSafeVerifiedAt: daysAgo(100),
+    gasSafeRegisterCheckedAt: daysAgo(99),
     profilePublishedAt: listed ? daysAgo(90) : null,
     stripeChargesEnabled: true,
     accountCompletedAt: completedDaysAgo === null ? null : daysAgo(completedDaysAgo),
@@ -75,13 +76,14 @@ const at = (slug: string) => ({ params: { slug } });
 
 describe("the towns list", () => {
   it("counts each town's spots taken, live and released, and the Founding Members waiting", async () => {
-    await holmfirth();
+    const t = await holmfirth();
     const res = await call(list);
     expect(res.status).toBe(200);
+    const bEnds = new Date(t.spotB.heldFrom.getTime() + 60 * DAY).toISOString();
     expect(res.body).toEqual({
       items: [
-        { slug: "holmfirth", name: "Holmfirth", page: "public", spots: 3, taken: 3, live: 2, released: 1, nextInLine: 2, foundingMembers: 6, listed: 7 },
-        { slug: "marsden", name: "Marsden", page: "not_public", spots: 3, taken: 0, live: 0, released: 0, nextInLine: 0, foundingMembers: 0, listed: 0 },
+        { slug: "holmfirth", name: "Holmfirth", page: "public", spots: 3, taken: 3, live: 2, released: 1, nextInLine: 2, foundingMembers: 6, listed: 7, liveEngineers: 8, reservations: 0, nextReleaseAt: bEnds },
+        { slug: "marsden", name: "Marsden", page: "not_public", spots: 3, taken: 0, live: 0, released: 0, nextInLine: 0, foundingMembers: 0, listed: 0, liveEngineers: 0, reservations: 0, nextReleaseAt: null },
       ],
       page: 1,
       size: 25,
@@ -121,6 +123,46 @@ describe("a town", () => {
     expect(town.eligible[0]).toMatchObject({ owner: expect.stringMatching(/^Dave Smith\d+$/), founding: true, nextInLine: true });
 
     expect((await call(detail, at("nowhere"))).status).toBe(404);
+  });
+
+  it("says why each engineer in the town does or doesn't count, and lists its reservations", async () => {
+    const t = await holmfirth();
+    const notFounding = await engineerIn("holmfirth", { tradingName: "Ivy Gas", completedDaysAgo: 3, gasSafeRegisterCheckedAt: null });
+    const paused = await engineerIn("holmfirth", { tradingName: "Juniper Gas", pausedAt: daysAgo(1) });
+    const unfinished = await engineerIn("holmfirth", { founding: true, listed: false, stripeChargesEnabled: false, tradingName: "Kale Gas" });
+    await prisma.claimCode.create({
+      data: { code: "SMITH-RES1", firstName: "Kim", businessName: "Kim's Heating", letterBatch: "B2", variantCell: "A", claimedAt: daysAgo(2), createdAt: daysAgo(10), reservedUntil: daysAgo(-5), tradingTownSlug: "holmfirth", town: "Holmfirth" },
+    });
+    await prisma.claimCode.create({
+      data: { code: "SMITH-RES2", firstName: "Lee", businessName: "Lee Gas", letterBatch: "B2", variantCell: "A", claimedAt: daysAgo(2), createdAt: daysAgo(10), tradingTownSlug: "marsden", town: "Marsden" },
+    });
+    const town = (await call(detail, at("holmfirth"))).body;
+    const row = (id: string) => town.engineers.find((e: { id: string }) => e.id === id);
+    expect(row(t.a.id)).toMatchObject({ live: true, listed: true, founding: true, spot: "holding", noSpot: null });
+    expect(row(t.d.id)).toMatchObject({ founding: true, spot: "next_in_line" });
+    expect(row(t.f.id)).toMatchObject({ spot: "released" });
+    expect(row(t.g.id)).toMatchObject({ live: true, founding: false, notFounding: "Didn't sign up with a letter code", spot: null, noSpot: "Not a Founding Member" });
+    expect(row(notFounding.id)).toMatchObject({ live: true, listed: false, notListed: "Register check not passed yet" });
+    expect(row(paused.id)).toMatchObject({ live: false, notLive: "Paused", listed: false, notListed: "Not live" });
+    expect(row(t.c.id)).toMatchObject({ listed: false, notListed: "Profile not published" });
+    expect(row(unfinished.id)).toMatchObject({ live: true, founding: true, spot: null, noSpot: "Account not finished: needs a plan on sale and payments on in Stripe" });
+    expect(town.engineers.some((e: { name: string }) => e.name === "Glen's apprentice")).toBe(false);
+    expect(town.reservations).toEqual([
+      { code: "SMITH-RES1", firstName: "Kim", business: "Kim's Heating", batch: "B2", claimedAt: expect.any(String), reservedUntil: expect.any(String), expired: false },
+    ]);
+    const listed = (await call(list)).body.items;
+    expect(listed.find((x: { slug: string }) => x.slug === "holmfirth")).toMatchObject({ reservations: 1, liveEngineers: 10 });
+    expect(listed.find((x: { slug: string }) => x.slug === "marsden")).toMatchObject({ reservations: 1 });
+  });
+
+  it("opens for a town that so far only has a reservation", async () => {
+    await prisma.claimCode.create({
+      data: { code: "SMITH-RES3", firstName: "Mo", businessName: "Mo Gas", letterBatch: "B3", variantCell: "A", claimedAt: daysAgo(1), createdAt: daysAgo(3), tradingTownSlug: "slaithwaite", town: "Slaithwaite" },
+    });
+    const res = await call(detail, at("slaithwaite"));
+    expect(res.status).toBe(200);
+    expect(res.body.reservations).toHaveLength(1);
+    expect(res.body.engineers).toEqual([]);
   });
 });
 

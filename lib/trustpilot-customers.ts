@@ -62,6 +62,7 @@ async function invite(kind: "customer", id: string, to: string, firstName: strin
     subject: "How are we doing?",
     html: inviteHtml(firstName, intro, url),
     bcc: process.env.TRUSTPILOT_INVITE_BCC?.trim() || null,
+    notice: { customerId: id, kind: "trustpilot_invite" },
   }).catch((err) => console.error("[trustpilot] invite failed:", err));
   return true;
 }

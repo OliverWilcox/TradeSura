@@ -139,16 +139,42 @@ export async function requestCancel(
   // Already on its way out: the same answer again, never a second request.
   if (plan.cancelRequestedAt && plan.cancelEffectiveAt) return { ok: true, effectiveAt: plan.cancelEffectiveAt };
 
+  const actor = opts.source === "customer" ? ({ type: "CUSTOMER", id: plan.customerId } as const) : ({ type: "ENGINEER", id: plan.engineerId } as const);
+  try {
+    const last = await prisma.event.findFirst({
+      where: { name: { in: ["cancellation_request_received", "plan_cancelled", "plan_cancel_undone"] }, meta: { path: ["planId"], equals: plan.id } },
+      orderBy: { ts: "desc" },
+      select: { name: true },
+    });
+    if (last?.name !== "cancellation_request_received") {
+      await track("cancellation_request_received", actor, { planId: plan.id, customerId: plan.customerId, ref: plan.ref, source: opts.source, reasonCode: opts.reason });
+    }
+  } catch (err) {
+    console.error("[cancel] request record failed:", err);
+  }
+
   let effectiveAt: Date;
   // Yearly payers: what comes back for the unused whole months.
   let refund: { refundPence?: number; unusedMonths?: number } = {};
+  let refundFailedPence: number | null | undefined;
   try {
     let refundPence: number | undefined;
     let unusedMonths: number | undefined;
-    ({ effectiveAt, refundPence, unusedMonths } = await cancelAtPeriodEnd(plan.id));
+    ({ effectiveAt, refundPence, unusedMonths, refundFailedPence } = await cancelAtPeriodEnd(plan.id));
     if (refundPence && unusedMonths) refund = { refundPence, unusedMonths };
   } catch (err) {
     console.error("[cancel] cancelAtPeriodEnd failed:", err);
+    try {
+      await track("cancellation_failed", actor, {
+        planId: plan.id,
+        customerId: plan.customerId,
+        ref: plan.ref,
+        source: opts.source,
+        error: err instanceof Error ? err.message.slice(0, 300) : "Unknown error",
+      });
+    } catch (recordErr) {
+      console.error("[cancel] failure record failed:", recordErr);
+    }
     return {
       ok: false,
       status: 502,
@@ -230,11 +256,13 @@ export async function requestCancel(
   // The confirmation, with the end date and a one-tap rejoin. The request
   // already stands; a mail failure mustn't make anyone think it didn't.
   const brand = brandName(plan.engineer);
+  let emailed = false;
   if (plan.customer.email) {
     const rejoin = `${appUrl()}/rejoin/${rejoinToken}`;
-    await sendEmail({
+    emailed = await sendEmail({
       to: plan.customer.email,
       replyTo: plan.engineer.email,
+      notice: { customerId: plan.customerId, planId: plan.id, kind: "cancellation_confirmed" },
       subject: endedNow
         ? `Your ${brand} care plan is cancelled (${plan.ref})`
         : `Your ${brand} care plan ends on ${longDate(effectiveAt)} (${plan.ref})`,
@@ -242,7 +270,9 @@ export async function requestCancel(
 <p>${opts.source === "customer" ? "As you asked, your" : `As agreed with ${escapeHtml(brand)}, your`} ${escapeHtml(plan.tier?.name ?? "care")} plan (${plan.ref}) is cancelled.
 ${
         endedNow
-          ? "It has ended today, inside your 14-day cooling-off period, so nothing more will be collected and any payment already taken is refunded in full."
+          ? refundFailedPence !== undefined
+            ? `It has ended today, inside your 14-day cooling-off period, so nothing more will be collected. ${refundFailedPence ? `The <b>${poundsLabel(refundFailedPence)}</b> you paid` : "Any payment already taken"} will be refunded in full; we're arranging it and it can take a few working days.`
+            : "It has ended today, inside your 14-day cooling-off period, so nothing more will be collected and any payment already taken is refunded in full."
           : `It ends on <b>${longDate(effectiveAt)}</b>, the end of the month you've paid for. Your plan carries on as normal until then, and no more payments will be taken after it.`
       }</p>${
         !endedNow && refund.refundPence
@@ -251,7 +281,27 @@ ${
       }
 <p>Changed your mind? <a href="${rejoin}"><b>Rejoin</b></a> in one tap.</p>
 <p>Questions? Just reply to ${escapeHtml(brand)}.</p>`,
-    }).catch((err) => console.error("[cancel] confirmation email failed:", err));
+    }).then(
+      (went) => went !== false,
+      (err) => {
+        console.error("[cancel] confirmation email failed:", err);
+        return false;
+      },
+    );
+  }
+  try {
+    await track("cancellation_end_date_confirmed", { type: "SYSTEM" }, {
+      planId: plan.id,
+      customerId: plan.customerId,
+      ref: plan.ref,
+      effectiveAt: effectiveAt.toISOString(),
+      endedNow,
+      channel: emailed ? "email" : opts.source === "customer" ? "screen" : null,
+      ...(refund.refundPence ? { refundPence: refund.refundPence, unusedMonths: refund.unusedMonths } : {}),
+      ...(refundFailedPence !== undefined ? { refundFailed: true, refundFailedPence } : {}),
+    });
+  } catch (err) {
+    console.error("[cancel] confirmation record failed:", err);
   }
   return { ok: true, effectiveAt, endedNow, ...refund };
 }

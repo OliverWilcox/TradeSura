@@ -15,6 +15,8 @@ import {
   settleEndedSubscription,
   startPaymentRescue,
   syncPauseFromStripe,
+  syncRenewalFromStripe,
+  recordRenewalFromInvoice,
 } from "@/lib/plan-billing";
 import {
   constructWebhookEvent,
@@ -177,6 +179,7 @@ async function handleEvent(event: Stripe.Event) {
       // Service start date, paymentsCleared (annual service at 3), and the
       // rescue outcome (payment_rescued) when this clears a failure.
       await recordClearedPayment(plan.id, invoice.amount_paid);
+      await recordRenewalFromInvoice(plan.id, invoice).catch((err) => console.error("[stripe-webhook] renewal date not recorded:", err));
       if (wasFailed) {
         await track("payment_recovered", { type: "SYSTEM" }, {
           planId: plan.id,
@@ -275,6 +278,7 @@ async function handleEvent(event: Stripe.Event) {
     // Section 2 — a pause has lifted at Stripe (resumes_at passed, or resumed).
     case "customer.subscription.updated": {
       await syncPauseFromStripe(event.data.object as Stripe.Subscription);
+      await syncRenewalFromStripe(event.data.object as Stripe.Subscription, event.created).catch((err) => console.error("[stripe-webhook] renewal date not synced:", err));
       return;
     }
 
