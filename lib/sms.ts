@@ -246,9 +246,11 @@ export async function sendSms(opts: {
   const allowed = nextAllowedSendTime(sendAfter < now ? now : sendAfter);
   if (allowed > sendAfter) sendAfter = allowed;
 
+  const customer = await prisma.customer.findUnique({ where: { engineerId_phone: { engineerId: opts.engineerId, phone: opts.to } }, select: { id: true } });
   const row = await prisma.outboundSms.create({
     data: {
       engineerId: opts.engineerId,
+      customerId: customer?.id ?? null,
       toPhone: opts.to,
       senderName,
       body,

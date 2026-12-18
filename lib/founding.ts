@@ -7,6 +7,7 @@
 // at 30, 14, 7 and 2 days left); they keep the badge and the spot passes to
 // the next Founding Member in that town to complete.
 import { prisma } from "@/lib/db";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { appUrl } from "@/lib/app-url";
 import { sendEmail } from "@/lib/email";
 import { EMAIL, emailButton, emailShell, escapeHtml } from "@/lib/email-layout";
@@ -158,7 +159,7 @@ export type Holder = {
 export type Candidate = { engineerId: string; completedAt: Date };
 
 export type SpotPlan = {
-  release: { spotId: string; engineerId: string; reason: "no_customer" | "left_town" }[];
+  release: { spotId: string; engineerId: string; reason: "no_customer" | "left_town" | "duplicate" }[];
   award: string[];
 };
 
@@ -173,11 +174,14 @@ export function spotEndsAt(heldFrom: Date): Date {
  */
 export function planTownSpots(holders: Holder[], candidates: Candidate[], now: Date): SpotPlan {
   const release: SpotPlan["release"] = [];
-  for (const h of holders) {
-    if (!h.stillHere) release.push({ spotId: h.spotId, engineerId: h.engineerId, reason: "left_town" });
+  const seen = new Set<string>();
+  for (const h of [...holders].sort((a, b) => a.heldFrom.getTime() - b.heldFrom.getTime() || a.spotId.localeCompare(b.spotId))) {
+    if (seen.has(h.engineerId)) release.push({ spotId: h.spotId, engineerId: h.engineerId, reason: "duplicate" });
+    else if (!h.stillHere) release.push({ spotId: h.spotId, engineerId: h.engineerId, reason: "left_town" });
     else if (!h.hasCustomer && now >= spotEndsAt(h.heldFrom)) {
       release.push({ spotId: h.spotId, engineerId: h.engineerId, reason: "no_customer" });
     }
+    seen.add(h.engineerId);
   }
   const kept = holders.length - release.length;
   const free = Math.max(0, TOP_SPOTS_PER_TOWN - kept);
@@ -201,56 +205,83 @@ export function reminderDue(heldFrom: Date, now: Date): number | null {
   return reached.length ? Math.min(...reached) : null;
 }
 
-async function signedACustomer(engineerId: string): Promise<boolean> {
-  return (await prisma.plan.count({ where: { engineerId, activatedAt: { not: null } } })) > 0;
+type Db = Prisma.TransactionClient | typeof prisma;
+
+async function signedACustomer(engineerId: string, db: Db = prisma): Promise<boolean> {
+  return (await db.plan.count({ where: { engineerId, activatedAt: { not: null } } })) > 0;
 }
 
 export async function openSpots(townSlug: string) {
   return prisma.topSpot.findMany({ where: { townSlug, releasedAt: null }, orderBy: { heldFrom: "asc" } });
 }
 
-/** Releases and hands out spots for one town. Idempotent. */
-export async function syncTownSpots(townSlug: string, now = new Date()): Promise<SpotPlan> {
-  const spots = await openSpots(townSlug);
+export const lockTownSpots = (tx: Prisma.TransactionClient, townSlug: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`top_spots:${townSlug}`}))`;
+
+async function townPlan(db: Db, townSlug: string, now: Date): Promise<SpotPlan> {
+  const spots = await db.topSpot.findMany({ where: { townSlug, releasedAt: null }, orderBy: { heldFrom: "asc" } });
   const holders: Holder[] = await Promise.all(
     spots.map(async (s) => {
-      const e = await prisma.engineer.findUnique({ where: { id: s.engineerId }, select: COMPLETION_SELECT });
+      const e = await db.engineer.findUnique({ where: { id: s.engineerId }, select: COMPLETION_SELECT });
       const stillHere = Boolean(e && e.townSlug === townSlug && !e.deletedAt && !e.bannedAt && !e.leftAt);
-      return { spotId: s.id, engineerId: s.engineerId, heldFrom: s.heldFrom, hasCustomer: await signedACustomer(s.engineerId), stillHere };
+      return { spotId: s.id, engineerId: s.engineerId, heldFrom: s.heldFrom, hasCustomer: await signedACustomer(s.engineerId, db), stillHere };
     }),
   );
-
-  const everHeld = new Set(
-    (await prisma.topSpot.findMany({ where: { townSlug }, select: { engineerId: true } })).map((s) => s.engineerId),
-  );
-  const complete = await prisma.engineer.findMany({
+  const everHeld = new Set((await db.topSpot.findMany({ where: { townSlug }, select: { engineerId: true } })).map((s) => s.engineerId));
+  const complete = await db.engineer.findMany({
     where: { townSlug, accountCompletedAt: { not: null }, deletedAt: null, bannedAt: null, leftAt: null, ownerId: null },
     select: { id: true, accountCompletedAt: true },
   });
   const founding = await foundingMemberIds(complete.map((e) => e.id).filter((id) => !everHeld.has(id)));
-  const candidates = complete
-    .filter((e) => founding.has(e.id))
-    .map((e) => ({ engineerId: e.id, completedAt: e.accountCompletedAt! }));
+  const candidates = complete.filter((e) => founding.has(e.id)).map((e) => ({ engineerId: e.id, completedAt: e.accountCompletedAt! }));
+  return planTownSpots(holders, candidates, now);
+}
 
-  const plan = planTownSpots(holders, candidates, now);
-  const town = await townLabel(townSlug);
-  for (const r of plan.release) {
-    const { count } = await prisma.topSpot.updateMany({
-      where: { id: r.spotId, releasedAt: null },
-      data: { releasedAt: now, releaseReason: r.reason },
-    });
-    if (!count) continue;
-    await track("top_spot_released", { type: "SYSTEM" }, { engineerId: r.engineerId, townSlug, reason: r.reason });
-    if (r.reason === "no_customer") await tellReleased(r.engineerId, town);
+/**
+ * Releases and hands out spots for one town. Idempotent, and safe when run
+ * at the same time as itself or an admin's change: the town is locked while
+ * spots move, a town never holds more than 3, and an engineer never holds
+ * more than one. Messages go once the change is saved.
+ */
+export async function syncTownSpots(townSlug: string, now = new Date()): Promise<SpotPlan> {
+  const first = await townPlan(prisma, townSlug, now);
+  if (!first.release.length && !first.award.length) return first;
+  const done = await prisma.$transaction(
+    async (tx) => {
+      await lockTownSpots(tx, townSlug);
+      const plan = await townPlan(tx, townSlug, now);
+      const released: SpotPlan["release"] = [];
+      const awarded: string[] = [];
+      for (const r of plan.release) {
+        const { count } = await tx.topSpot.updateMany({ where: { id: r.spotId, releasedAt: null }, data: { releasedAt: now, releaseReason: r.reason } });
+        if (!count) continue;
+        await tx.event.create({ data: { name: "top_spot_released", actorType: "SYSTEM", meta: { engineerId: r.engineerId, townSlug, reason: r.reason } } });
+        released.push(r);
+      }
+      for (const engineerId of plan.award) {
+        if ((await tx.topSpot.count({ where: { townSlug, releasedAt: null } })) >= TOP_SPOTS_PER_TOWN) break;
+        if (await tx.topSpot.findFirst({ where: { engineerId, releasedAt: null }, select: { id: true } })) continue;
+        const spot = await tx.topSpot.create({ data: { townSlug, engineerId, heldFrom: now } });
+        await tx.event.create({ data: { name: "top_spot_awarded", actorType: "SYSTEM", meta: { engineerId, townSlug, spotId: spot.id } } });
+        awarded.push(engineerId);
+      }
+      return { release: released, award: awarded };
+    },
+    { timeout: 30_000 },
+  );
+  if (done.release.length || done.award.length) {
+    const town = await townLabel(townSlug);
+    for (const r of done.release) if (r.reason === "no_customer") await tellReleased(r.engineerId, town, done.award.length > 0);
+    for (const engineerId of done.award) await tellAwarded(engineerId, town, spotEndsAt(now));
   }
-  for (const engineerId of plan.award) {
-    // One open spot per engineer, whatever races with this.
-    if (await prisma.topSpot.findFirst({ where: { engineerId, releasedAt: null } })) continue;
-    const spot = await prisma.topSpot.create({ data: { townSlug, engineerId, heldFrom: now } });
-    await track("top_spot_awarded", { type: "SYSTEM" }, { engineerId, townSlug, spotId: spot.id });
-    await tellAwarded(engineerId, town, spotEndsAt(now));
+  return done;
+}
+
+/** An engineer's town changed: the old town's spot is released at once, and the new town is checked. */
+export async function townChanged(before: string | null | undefined, after: string | null | undefined, now = new Date()) {
+  if (!before || before === after) return;
+  for (const slug of [before, after]) {
+    if (slug) await syncTownSpots(slug, now).catch((err) => console.error("[founding] town change re-check failed:", err));
   }
-  return plan;
 }
 
 export async function spotsLeft(townSlug: string | null | undefined): Promise<number> {
@@ -305,10 +336,12 @@ export async function tellAwarded(engineerId: string, town: string, endsAt: Date
   }
 }
 
-async function tellReleased(engineerId: string, town: string) {
-  const line = `Your top spot in ${town} has passed to the next Founding Member, as no customer joined within ${TOP_SPOT_DAYS} days. You keep your Founding Member badge.`;
+async function tellReleased(engineerId: string, town: string, passedOn: boolean) {
+  const line = passedOn
+    ? `Your top spot in ${town} has passed to the next Founding Member, as no customer joined within ${TOP_SPOT_DAYS} days. You keep your Founding Member badge.`
+    : `Your top spot in ${town} has been released, as no customer joined within ${TOP_SPOT_DAYS} days. You keep your Founding Member badge.`;
   await sendPushNotification(engineerId, `Top spot in ${town}`, line, { url: "/" }).catch(() => {});
-  await notifyEngineer(engineerId, `TradeSura: ${line}`, { template: "top_spot_released", vars: [town] }).catch(() => {});
+  await notifyEngineer(engineerId, `TradeSura: ${line}`, passedOn ? { template: "top_spot_released", vars: [town] } : undefined).catch(() => {});
 }
 
 async function sendReminder(spot: { id: string; engineerId: string; heldFrom: Date }, town: string, days: number) {
@@ -437,7 +470,7 @@ export async function rankingFacts(engineerIds: string[]): Promise<Map<string, {
     }),
     prisma.rating.groupBy({
       by: ["engineerId"],
-      where: { engineerId: { in: engineerIds }, ratedAt: { not: null }, removedAt: null, stars: { not: null } },
+      where: { engineerId: { in: engineerIds }, ratedAt: { not: null }, removedAt: null, heldAt: null, stars: { not: null } },
       _max: { ratedAt: true },
     }),
   ]);

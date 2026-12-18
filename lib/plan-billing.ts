@@ -13,6 +13,7 @@ import { prisma } from "@/lib/db";
 import { brandName } from "@/lib/engineer";
 import { track } from "@/lib/track";
 import { getStripe } from "@/lib/stripe";
+import { reverseReferralEarning } from "@/lib/referral";
 import { snapshotTier } from "@/lib/plan-tier";
 import { cancelScheduledSms, nextAllowedSendTime, notifyEngineer, sendSms } from "@/lib/sms";
 import { sendEmail } from "@/lib/email";
@@ -192,7 +193,7 @@ async function endNow(planId: string, now: Date) {
 // Does not create CancelRequest rows (lib/cancel-plan.ts does).
 export async function cancelAtPeriodEnd(
   planId: string,
-): Promise<{ effectiveAt: Date; refundPence?: number; unusedMonths?: number }> {
+): Promise<{ effectiveAt: Date; refundPence?: number; unusedMonths?: number; refundFailedPence?: number | null }> {
   const plan = await loadPlan(planId);
   const now = new Date();
   if (plan.status === "CANCELLED") return { effectiveAt: plan.cancelEffectiveAt ?? plan.cancelledAt ?? now };
@@ -221,13 +222,38 @@ export async function cancelAtPeriodEnd(
   if (inCoolingOff) {
     // Plans from before the cooling-off trial were charged at once: within
     // cooling-off that payment comes back in full.
-    const paid = await latestPaidPayment(sub.id);
-    if (paid && paid.amountRefunded === 0) {
-      await refundPayment(paid.paymentIntentId, paid.amountPaid, `cooling-off-refund:${paid.invoiceId}`);
+    let paid: Awaited<ReturnType<typeof latestPaidPayment>> | undefined;
+    let refundFailedPence: number | null | undefined;
+    try {
+      paid = await latestPaidPayment(sub.id);
+      if (paid && paid.amountRefunded === 0) {
+        await refundPayment(paid.paymentIntentId, paid.amountPaid, `cooling-off-refund:${paid.invoiceId}`);
+        try {
+          await track("cooling_off_refund", { type: "SYSTEM" }, { planId: plan.id, amountPence: paid.amountPaid, invoiceId: paid.invoiceId });
+        } catch (err) {
+          console.error("[cancel] cooling-off refund record failed:", err);
+        }
+        await reverseReferralEarning(paid.invoiceId, "cooling_off_refund").catch((err) => console.error("[cancel] referral commission not reversed:", err));
+      }
+    } catch (err) {
+      console.error("[cancel] cooling-off refund failed:", err);
+      refundFailedPence = paid ? paid.amountPaid : null;
+      try {
+        await track("cooling_off_refund_failed", { type: "SYSTEM" }, {
+          planId: plan.id,
+          customerId: plan.customerId,
+          ref: plan.ref,
+          amountPence: refundFailedPence,
+          invoiceId: paid?.invoiceId ?? null,
+          error: err instanceof Error ? err.message.slice(0, 300) : "Unknown error",
+        });
+      } catch (recordErr) {
+        console.error("[cancel] cooling-off refund failure record failed:", recordErr);
+      }
     }
     await stripe.subscriptions.cancel(sub.id);
     await endNow(plan.id, now);
-    return { effectiveAt: now };
+    return { effectiveAt: now, ...(refundFailedPence !== undefined ? { refundFailedPence } : {}) };
   }
 
   let effectiveAt: Date;
@@ -295,6 +321,7 @@ export async function settleEndedSubscription(planId: string, sub: Stripe.Subscr
   if (!period) return;
   const endedAt = sub.ended_at ? new Date(sub.ended_at * 1000) : new Date();
   if (endedAt >= period.end) return;
+  if (plan.coolingOffEndsAt && endedAt <= plan.coolingOffEndsAt) return;
   const paid = await latestPaidPayment(sub.id);
   if (!paid || paid.amountRefunded > 0) return;
   const months = unusedYearlyMonths(period.start, endedAt);
@@ -313,6 +340,7 @@ async function emailYearlyRefund(planId: string, amountPence: number, months: nu
   await sendEmail({
     to: plan.customer.email,
     replyTo: plan.engineer.email,
+    notice: { customerId: plan.customerId, planId: plan.id, kind: "refund" },
     subject: `Your ${poundsLabel(amountPence)} refund from ${brand} (${plan.ref})`,
     html: `<p>Hi ${escapeHtml(plan.customer.firstName)},</p>
 <p>Your yearly care plan with ${escapeHtml(brand)} (${plan.ref}) has now ended. We've refunded <b>${poundsLabel(amountPence)}</b> for the ${months} whole month${months === 1 ? "" : "s"} you didn't use, in proportion to what you paid.</p>
@@ -366,6 +394,47 @@ export async function resumeDuePausedPlans(now = new Date()): Promise<number> {
   });
   for (const p of due) await markResumed(p.id);
   return due.length;
+}
+
+export function renewalFromSubscription(sub: Stripe.Subscription): Date | null {
+  if (sub.status === "canceled" || sub.status === "incomplete_expired") return null;
+  if (sub.status === "trialing" && sub.trial_end) return new Date(sub.trial_end * 1000);
+  return periodOf(sub)?.end ?? null;
+}
+
+async function newerStripeEvent(subscriptionId: string, created: number): Promise<boolean> {
+  const rows = await prisma.$queryRaw<{ n: bigint }[]>`
+    SELECT count(*)::bigint AS n FROM "StripeWebhookEvent"
+    WHERE type IN ('customer.subscription.updated', 'invoice.paid')
+      AND (payload->>'created')::bigint > ${created}
+      AND (
+        payload->'data'->'object'->>'id' = ${subscriptionId}
+        OR payload->'data'->'object'->>'subscription' = ${subscriptionId}
+        OR payload->'data'->'object'->'parent'->'subscription_details'->>'subscription' = ${subscriptionId}
+      )`;
+  return Number(rows[0]?.n ?? 0) > 0;
+}
+
+export async function syncRenewalFromStripe(sub: Stripe.Subscription, eventCreated?: number, now = new Date()): Promise<void> {
+  const at = renewalFromSubscription(sub);
+  if (!at) return;
+  if (eventCreated !== undefined && (await newerStripeEvent(sub.id, eventCreated))) return;
+  const notBackIntoThePast = at <= now ? { OR: [{ renewsAt: null }, { renewsAt: { lt: at } }] } : {};
+  await prisma.plan.updateMany({ where: { stripeSubscriptionId: sub.id, status: { not: "CANCELLED" }, ...notBackIntoThePast }, data: { renewsAt: at } });
+}
+
+export function renewalFromInvoice(invoice: Pick<Stripe.Invoice, "lines">): Date | null {
+  const ends = (invoice.lines?.data ?? []).map((l) => l.period?.end).filter((e): e is number => typeof e === "number" && e > 0);
+  return ends.length ? new Date(Math.max(...ends) * 1000) : null;
+}
+
+export async function recordRenewalFromInvoice(planId: string, invoice: Pick<Stripe.Invoice, "lines">): Promise<void> {
+  const at = renewalFromInvoice(invoice);
+  if (!at) return;
+  await prisma.plan.updateMany({
+    where: { id: planId, status: { not: "CANCELLED" }, OR: [{ renewsAt: null }, { renewsAt: { lt: at } }] },
+    data: { renewsAt: at },
+  });
 }
 
 // customer.subscription.updated: our pause has lifted at Stripe.
@@ -435,6 +504,7 @@ export async function confirmSignupMandate(
   const plan = await loadPlan(planId);
   if (plan.status !== "PENDING") return;
   const ends = coolingOffEnd(new Date());
+  let firstCollection = ends;
   if (plan.stripeSubscriptionId) {
     const stripe = getStripe();
     const sub = await stripe.subscriptions.retrieve(plan.stripeSubscriptionId);
@@ -445,8 +515,9 @@ export async function confirmSignupMandate(
       update.proration_behavior = "none";
     }
     if (Object.keys(update).length) await stripe.subscriptions.update(sub.id, update);
+    if (sub.status === "trialing" && sub.trial_end && sub.trial_end > unix(ends)) firstCollection = new Date(sub.trial_end * 1000);
   }
-  await prisma.plan.update({ where: { id: plan.id }, data: { coolingOffEndsAt: ends } });
+  await prisma.plan.update({ where: { id: plan.id }, data: { coolingOffEndsAt: ends, renewsAt: firstCollection } });
   await activatePlan(plan.id, {
     subscriptionId: plan.stripeSubscriptionId ?? undefined,
     customerId: ids.customerId ?? null,
@@ -598,6 +669,7 @@ export async function startPaymentRescue(planId: string, amountPence: number): P
     await sendEmail({
       to: plan.customer.email,
       replyTo: plan.engineer.email,
+      notice: { customerId: plan.customerId, planId: plan.id, kind: "payment_failed" },
       subject: `Your payment to ${brand} didn't go through`,
       html: `<p>Hi ${escapeHtml(plan.customer.firstName)},</p>
 <p>Your ${poundsLabel(amountPence)} payment to ${b} didn't go through. Update your bank details in one

@@ -40,7 +40,7 @@ describe("reviews per installer", () => {
     expect(res.body.items[0]).toMatchObject({ stars: 2, low: true, customer: "Tom R.", source: "service", plan: { ref: expect.stringMatching(/^TS-P/) }, reply: { text: "Sorry, the van broke down." }, removed: null });
     expect(res.body.items[1]).toMatchObject({ stars: 5, low: false, comment: "On time and tidy.", reply: null });
     expect(res.body.items[2]).toMatchObject({ source: "offer", plan: null, removed: { reason: "Abuse" } });
-    expect(res.body.summary).toEqual({ published: 2, average: 3.5, removed: 1, awaiting: 1 });
+    expect(res.body.summary).toEqual({ published: 2, average: 3.5, removed: 1, held: 0, awaiting: 1 });
   });
 
   it("is 404 for an engineer that isn't there, and needs engineers:read", async () => {
@@ -66,7 +66,7 @@ describe("reviews per installer", () => {
     expect((events[1]!.meta as { reason: string; ratingId: string; stars: number })).toMatchObject({ ratingId: two.id, stars: 2, reason: "Names the customer's neighbour and swears at him" });
     const after = await call(reviews, at(e.id));
     expect(after.body.items.find((r: { id: string }) => r.id === two.id).removed).toMatchObject({ reason: "Names the customer's neighbour and swears at him" });
-    expect(after.body.summary).toEqual({ published: 1, average: 5, removed: 2, awaiting: 1 });
+    expect(after.body.summary).toEqual({ published: 1, average: 5, removed: 2, held: 0, awaiting: 1 });
   });
 
   it("refuses a second report (409), another engineer's review (404), no reason (400) and the wrong permission (403)", async () => {

@@ -17,6 +17,7 @@ vi.mock("stripe", () => {
 });
 
 import { createSignupCheckout } from "@/lib/stripe";
+import { coolingOffEnd } from "@/lib/billing-interval";
 
 const original = process.env.STRIPE_SECRET_KEY;
 beforeAll(() => {
@@ -47,7 +48,7 @@ describe("createSignupCheckout", () => {
   } & Record<string, unknown>;
   const call = () => (s.checkout.sessions.create.mock.calls.at(-1) as unknown[])[0] as Params;
 
-  it("monthly: embedded Bacs Checkout, no collection until 14 days from now", async () => {
+  it("monthly: embedded Bacs Checkout, no collection until the end of the 14th UK day from now", async () => {
     const before = Date.now();
     const out = await createSignupCheckout(base);
     const params = call();
@@ -61,8 +62,9 @@ describe("createSignupCheckout", () => {
     });
     const sub = params.subscription_data;
     const trialEnd = sub.trial_end * 1000;
+    expect(trialEnd).toBe(Math.floor(coolingOffEnd(new Date(before)).getTime() / 1000) * 1000);
     expect(trialEnd - before).toBeGreaterThanOrEqual(14 * 86400000 - 2000);
-    expect(trialEnd - before).toBeLessThan(14 * 86400000 + 5000);
+    expect(trialEnd - before).toBeLessThan(15 * 86400000 + 3600000);
     expect(sub.trial_settings).toEqual({ end_behavior: { missing_payment_method: "cancel" } });
     expect(sub.on_behalf_of).toBe("acct_eng");
     expect(sub.transfer_data).toEqual({ destination: "acct_eng" });

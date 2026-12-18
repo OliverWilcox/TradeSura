@@ -129,6 +129,6 @@ describe("Twilio's delivery receipts (QA-02)", () => {
     await offer({}); // waiting for its receipt
     await offer(null); // sent before receipts were kept
     const range = { from: new Date(Date.now() - 86_400_000).toISOString(), to: new Date(Date.now() + 60_000).toISOString() };
-    expect((await call(statsRoute, { query: range })).body.offers).toEqual({ delivered: 2, failed: 1, unconfirmed: 1 });
+    expect((await call(statsRoute, { query: range })).body.offers).toEqual({ total: 4, delivered: 2, failed: 1, unconfirmed: 1, shown: 0 });
   });
 });

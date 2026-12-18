@@ -105,7 +105,7 @@ export async function saveAddresses(
   by: { source: AddressSource; id?: string; name?: string },
 ) {
   const [e, before] = await Promise.all([
-    db.engineer.findUniqueOrThrow({ where: { id: engineerId }, select: { town: true, packAddress: true } }),
+    db.engineer.findUniqueOrThrow({ where: { id: engineerId }, select: { town: true, townSlug: true, packAddress: true } }),
     db.engineerTradingAddress.findUnique({ where: { engineerId } }),
   ]);
   const { trading, correspondence } = input;
@@ -119,6 +119,7 @@ export async function saveAddresses(
   await db.townPage.upsert({ where: { slug: townSlug }, update: {}, create: { slug: townSlug, name: trading.town } });
   return {
     townBefore: e.town,
+    townSlugBefore: e.townSlug,
     town: trading.town,
     townSlug,
     packAddressChanged: !sameAddress(packAddress, e.packAddress),

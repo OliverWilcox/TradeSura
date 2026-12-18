@@ -7,7 +7,7 @@ import { sendPushNotification } from "@/lib/push";
 import { planDocumentEmailHtml } from "@/lib/plan-doc";
 import { activeMonthlyPence } from "@/lib/plans";
 import { appUrl } from "@/lib/app-url";
-import { FIRST_PAYMENT_LINE, billingIntervalOf, chargePence, priceLine } from "@/lib/billing-interval";
+import { FIRST_PAYMENT_LINE, billingIntervalOf, chargePence, coolingOffEnd, priceLine } from "@/lib/billing-interval";
 import { attachPlanToPassport } from "@/lib/passport";
 import { queueWelcomeTouches } from "@/lib/welcome-touches";
 import { firstCustomerPath, firstMemberYearlyPence } from "@/lib/first-member";
@@ -26,6 +26,7 @@ export async function activatePlan(
   if (existing.status === "ACTIVE") return existing;
 
   const now = new Date();
+  const coolingOffEndsAt = existing.coolingOffEndsAt ?? coolingOffEnd(now);
   const plan = await prisma.plan.update({
     where: { id: planId },
     data: {
@@ -33,7 +34,8 @@ export async function activatePlan(
       activatedAt: now,
       // Set at mandate confirmation (lib/plan-billing.ts confirmSignupMandate),
       // which also moves the first collection to after it.
-      coolingOffEndsAt: existing.coolingOffEndsAt ?? new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000),
+      coolingOffEndsAt,
+      renewsAt: existing.renewsAt ?? coolingOffEndsAt,
       mandateStatus: "active",
       stripeSubscriptionId: stripeIds.subscriptionId ?? existing.stripeSubscriptionId,
       stripeCustomerId: stripeIds.customerId ?? existing.stripeCustomerId,
@@ -50,6 +52,12 @@ export async function activatePlan(
     planId: plan.id,
     engineerId: plan.engineerId,
     priceMonthlyPence: plan.priceMonthlyPence,
+  });
+  await track("cooling_off_started", { type: "CUSTOMER", id: plan.customerId }, {
+    planId: plan.id,
+    customerId: plan.customerId,
+    ref: plan.ref,
+    endsAt: coolingOffEndsAt.toISOString(),
   });
 
   await cancelScheduledSms(`nudge:${plan.id}`);
@@ -80,7 +88,7 @@ export async function activatePlan(
   if (plan.customer.email) {
     try {
       const { subject, html, replyTo } = await planDocumentEmailHtml(plan.id);
-      await sendEmail({ to: plan.customer.email, subject, html, replyTo });
+      await sendEmail({ to: plan.customer.email, subject, html, replyTo, notice: { customerId: plan.customerId, planId: plan.id, kind: "plan_welcome" } });
     } catch (err) {
       console.error("[activate] plan document email failed:", err);
     }

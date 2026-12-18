@@ -4,6 +4,7 @@ import { z } from "zod";
 
 /** Why a change was made. Required for anything that affects an engineer or customer. */
 export const reason = z.string({ error: "Say why." }).trim().min(3, "Say why.").max(500, "Keep it under 500 characters.");
+export const fullReason = z.string({ error: "Say why." }).trim().min(10, "Say why in at least 10 characters.").max(500, "Keep it under 500 characters.");
 
 export const optionalReason = z.string().trim().max(500, "Keep it under 500 characters.").optional();
 

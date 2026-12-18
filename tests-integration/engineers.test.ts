@@ -14,7 +14,7 @@ import { POST as widget } from "@/app/api/admin/v1/engineers/[engineerId]/widget
 import { GET as notes, POST as addNote } from "@/app/api/admin/v1/engineers/[engineerId]/notes/route";
 import { DELETE as deleteNote } from "@/app/api/admin/v1/engineers/[engineerId]/notes/[noteId]/route";
 import { call, CHECKER, resetDb, SUPER_ADMIN, withPermissions } from "./helpers";
-import { makeCustomer, makeEngineer, makePlan } from "./factories";
+import { makeCustomer, makeEngineer, makePlan, payInvoice } from "./factories";
 
 beforeEach(resetDb);
 
@@ -165,7 +165,9 @@ describe("one engineer", () => {
     const liveNoCustomers = await makeEngineer({ gasSafeVerifiedAt: new Date() });
     const markedWithoutCard = await makeEngineer({ gasSafeVerifiedAt: new Date() }, { cardRead: false });
     const waiting = await makeEngineer({ gasSafeCardUrl: "https://x.public.blob.vercel-storage.com/card.png" });
-    await makePlan(payer.id, (await makeCustomer(payer.id)).id, { activatedAt: new Date(Date.now() - 86_400_000), mandateStatus: "active" });
+    const payerPlan = await makePlan(payer.id, (await makeCustomer(payer.id)).id, { activatedAt: new Date(Date.now() - 20 * 86_400_000), mandateStatus: "active" });
+    await payInvoice(payerPlan.id, new Date(Date.now() - 5 * 86_400_000));
+    await makePlan(liveNoCustomers.id, (await makeCustomer(liveNoCustomers.id)).id, { activatedAt: new Date(Date.now() - 86_400_000), mandateStatus: "active" });
     const rows = new Map((await call(list)).body.items.map((i: { id: string }) => [i.id, i]));
     expect(rows.get(payer.id)).toMatchObject({ status: "live", active: true, payingCustomers: 1 });
     expect(rows.get(liveNoCustomers.id)).toMatchObject({ status: "live", active: false, payingCustomers: 0 });

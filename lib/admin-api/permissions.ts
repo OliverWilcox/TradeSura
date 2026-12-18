@@ -5,6 +5,8 @@
 
 export const ADMIN_PERMISSIONS = [
   "dashboard:read",
+  "inbox:read",
+  "inbox:resolve",
   "verification:read",
   "verification:decide",
   "engineers:read",
@@ -32,7 +34,10 @@ export const ADMIN_PERMISSIONS = [
   "letters:export",
   "towns:read",
   "towns:write",
+  "reviews:read",
   "reviews:report",
+  "reviews:moderate",
+  "referrals:read",
   "content:read",
   "content:write",
   "audit:read",

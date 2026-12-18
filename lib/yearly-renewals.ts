@@ -112,6 +112,7 @@ export async function sendYearlyRenewalNotices(now = new Date()): Promise<number
       await sendEmail({
         to: plan.customer.email,
         replyTo: plan.engineer.email,
+        notice: { customerId: plan.customerId, planId: plan.id, kind: "renewal_notice" },
         subject: `Your ${brand} care plan renews on ${date} (${plan.ref})`,
         html: `<p>Hi ${escapeHtml(plan.customer.firstName)},</p>
 <p>Your yearly ${escapeHtml(plan.tier?.name ?? "care")} plan with ${escapeHtml(brand)} (${plan.ref}) renews soon:</p>

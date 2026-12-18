@@ -73,7 +73,7 @@ export function replyError(rating: { reply: string | null; ratedAt: Date | null 
 }
 
 // A rating counts publicly once it's been given and hasn't been removed.
-const COUNTED = { ratedAt: { not: null }, removedAt: null, stars: { not: null } } as const;
+export const COUNTED = { ratedAt: { not: null }, removedAt: null, heldAt: null, stars: { not: null } } as const;
 
 // ---------- read helpers (used by profile + town pages) ----------
 
@@ -156,6 +156,7 @@ export async function requestRating(serviceRecordId: string): Promise<{ requeste
   if (plan.customer.email) {
     await sendEmail({
       to: plan.customer.email,
+      notice: { customerId: plan.customerId, planId: plan.id, kind: "rating_request" },
       subject: `How was your service with ${brand}?`,
       replyTo: plan.engineer.email,
       html: `<p>Hi ${escapeHtml(plan.customer.firstName)},</p>
@@ -277,6 +278,32 @@ export async function replyToRating(
   return { ok: true };
 }
 
+export const REPORT_REASON_MAX = 500;
+
+export async function reportRating(
+  engineerId: string,
+  ratingId: string,
+  reason: string,
+): Promise<{ ok: true } | { ok: false; status: 400 | 404 | 409; error: string }> {
+  const why = reason.trim();
+  if (why.length < 10) return { ok: false, status: 400, error: "Tell us what's wrong with this review (at least 10 characters)." };
+  if (why.length > REPORT_REASON_MAX) return { ok: false, status: 400, error: `Keep it under ${REPORT_REASON_MAX} characters.` };
+  const rating = await prisma.rating.findFirst({
+    where: { id: ratingId, engineerId, ratedAt: { not: null } },
+    select: { id: true, removedAt: true, reportedAt: true, reviewedAt: true, engineer: { select: { tradingName: true, legalName: true, slug: true } } },
+  });
+  if (!rating) return { ok: false, status: 404, error: "Rating not found." };
+  if (rating.removedAt) return { ok: false, status: 409, error: "This rating has already been removed." };
+  if (rating.reportedAt && !rating.reviewedAt) return { ok: false, status: 409, error: "You've already reported this rating. TradeSura will look at it." };
+  const { count } = await prisma.rating.updateMany({
+    where: { id: ratingId, removedAt: null, NOT: { reportedAt: { not: null }, reviewedAt: null } },
+    data: { reportedAt: new Date(), reportReason: why, reportedBy: "engineer", reportedByName: brandName(rating.engineer), reviewedAt: null, reviewedByName: null },
+  });
+  if (count === 0) return { ok: false, status: 409, error: "This rating has just been reported or removed." };
+  await track("rating_reported", { type: "ENGINEER", id: engineerId }, { ratingId, reason: why });
+  return { ok: true };
+}
+
 /** Admin only: removal for clear abuse, with the reason logged. Never for a low score. */
 export async function removeRating(
   id: string,
@@ -289,7 +316,7 @@ export async function removeRating(
   const rating = await prisma.rating.findUnique({ where: { id } });
   if (!rating) return { ok: false, error: "Rating not found." };
   if (rating.removedAt) return { ok: false, error: "This rating was already removed." };
-  await prisma.rating.update({ where: { id }, data: { removedAt: new Date(), removedReason: why } });
+  await prisma.rating.update({ where: { id }, data: { removedAt: new Date(), removedReason: why, heldAt: null } });
   await track("rating_removed", { type: "SYSTEM" }, {
     removedBy,
     ratingId: id,

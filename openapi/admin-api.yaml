@@ -119,7 +119,7 @@ components:
                   reason: { type: [string, "null"] }
     Review:
       type: object
-      required: [id, stars, low, comment, customer, source, plan, ratedAt, reply, removed]
+      required: [id, stars, low, comment, customer, source, plan, ratedAt, reply, removed, held, report]
       properties:
         id: { type: string }
         stars: { type: integer, minimum: 1, maximum: 5 }
@@ -131,6 +131,71 @@ components:
         ratedAt: { type: string, format: date-time }
         reply: { type: [object, "null"], properties: { text: { type: string }, at: { type: [string, "null"], format: date-time } } }
         removed: { type: [object, "null"], properties: { at: { type: string, format: date-time }, reason: { type: [string, "null"] } } }
+        held: { type: [object, "null"], description: "Held off the public page while TradeSura looks at it", properties: { at: { type: string, format: date-time }, reason: { type: [string, "null"] } } }
+        report: { type: [object, "null"], description: "An open report (by the engineer or an admin), not yet decided", properties: { at: { type: string, format: date-time }, reason: { type: [string, "null"] }, by: { type: [string, "null"], enum: [engineer, admin, null] }, byName: { type: [string, "null"] } } }
+    ModeratedReview:
+      type: object
+      required: [id, state, stars, low, comment, customer, engineer, source, plan, ratedAt, reply, report, held, reviewed, removed]
+      properties:
+        id: { type: string }
+        state: { type: string, enum: [reported, held, removed, published] }
+        stars: { type: integer }
+        low: { type: boolean }
+        comment: { type: [string, "null"] }
+        customer: { type: object, required: [name, id], properties: { name: { type: string }, id: { type: [string, "null"] } } }
+        engineer: { type: object, required: [id, business], properties: { id: { type: string }, business: { type: string } } }
+        source: { type: string, enum: [service, offer] }
+        plan: { type: [object, "null"], properties: { ref: { type: string }, name: { type: [string, "null"] } } }
+        ratedAt: { type: string, format: date-time }
+        reply: { type: [object, "null"], properties: { text: { type: string }, at: { type: [string, "null"], format: date-time } } }
+        report: { type: [object, "null"], properties: { at: { type: string, format: date-time }, reason: { type: [string, "null"] }, by: { type: [string, "null"] }, byName: { type: [string, "null"] } } }
+        held: { type: [object, "null"], properties: { at: { type: string, format: date-time }, reason: { type: [string, "null"] }, by: { type: [string, "null"] } } }
+        reviewed: { type: [object, "null"], description: Decided (kept or removed), properties: { at: { type: string, format: date-time }, by: { type: [string, "null"] } } }
+        removed: { type: [object, "null"], properties: { at: { type: string, format: date-time }, reason: { type: [string, "null"] } } }
+    Notice:
+      type: object
+      required: [id, at, type, title, channel, status, to, subject, body, detail, planRef, actor, derived]
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        type: { type: string, description: "email_<kind>, text, cancellation_request_received, cancellation_end_date_confirmed, plan_cancelled, cooling_off_refund, yearly_refund, yearly_renewal_notice, price_review_notice, terms_agreed, cooling_off_started, problem_reported, safety_complaint" }
+        title: { type: string }
+        channel: { type: [string, "null"], enum: [email, sms, screen, stripe, null] }
+        status: { type: string, enum: [sent, delivered, failed, not_sent, recorded] }
+        to: { type: [string, "null"], description: Masked }
+        subject: { type: [string, "null"] }
+        body: { type: [string, "null"], description: "What was sent, as text; the codes in the customer's own links hidden" }
+        detail: { type: [string, "null"] }
+        planRef: { type: [string, "null"] }
+        actor: { type: string, enum: [customer, engineer, admin, system] }
+        derived: { type: boolean, description: "Worked out from the plan's own dates (older plans, or what no event records)" }
+    InboxItem:
+      type: object
+      required: [key, kind, title, detail, message, at, due, urgent, link, customer, engineer, amountPence]
+      properties:
+        key: { type: string }
+        kind: { type: string, enum: [problem_report, safety_complaint, failed_payment, refund_failed, cancellation_failed, reservation_ending, reservation_new, spot_ending, spot_released] }
+        title: { type: string }
+        detail: { type: [string, "null"] }
+        message: { type: [string, "null"] }
+        at: { type: string, format: date-time }
+        due: { type: [string, "null"], format: date-time }
+        urgent: { type: boolean }
+        link: { type: [object, "null"], properties: { type: { type: string, enum: [customer, engineer, town] }, id: { type: string } } }
+        customer: { type: [object, "null"], properties: { id: { type: string }, name: { type: string } } }
+        engineer: { type: [object, "null"], properties: { id: { type: string }, name: { type: string } } }
+        amountPence: { type: [integer, "null"] }
+    InboxSection:
+      type: [object, "null"]
+      description: Null when the admin can't see this kind of item
+      required: [total, urgent, page, pageCount, size, items]
+      properties:
+        total: { type: integer, description: Every item waiting in this section }
+        urgent: { type: integer, description: "Waiting items marked urgent (safety complaints, gas emergency wording, failed refunds and cancellations, payments failed 7+ days, deadlines within 2 days)" }
+        page: { type: integer, description: The page sent (asked for, kept within 1 to pageCount) }
+        pageCount: { type: integer }
+        size: { type: integer, const: 50 }
+        items: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/InboxItem" } }
     Reviews:
       type: object
       required: [items, summary, trustpilot]
@@ -143,11 +208,12 @@ components:
           properties: { configured: { type: boolean }, sentAt: { type: [string, "null"], format: date-time }, dueOn: { type: [string, "null"], format: date-time, description: When it's due, if not sent and they're live } }
         summary:
           type: object
-          required: [published, average, removed, awaiting]
+          required: [published, average, removed, held, awaiting]
           properties:
             published: { type: integer }
             average: { type: [number, "null"], description: Of the published ones, to one decimal place }
             removed: { type: integer }
+            held: { type: integer, description: Held off the public page }
             awaiting: { type: integer, description: Asked for and not answered yet }
     StatementTotals:
       type: object
@@ -797,7 +863,27 @@ components:
                   fromEngineerPence: { type: integer }
                   engineerKeepsPence: { type: integer }
               cancellations: { type: array, items: { type: object, properties: { reason: { type: string }, source: { type: string } } } }
-        payments: { type: array, description: "Paid and failed invoices, newest first; £0 trial invoices left out while HIDE_ZERO_INVOICES is on", items: { type: object, required: [id, status, amountPence, feePence, at], properties: { id: { type: string }, status: { type: string, enum: [paid, failed] }, amountPence: { type: integer }, feePence: { type: [integer, "null"] }, at: { type: string, format: date-time } } } }
+              coolingOffEndsAt: { type: [string, "null"], format: date-time }
+              terms:
+                type: object
+                required: [version, agreedAt, current]
+                description: The plan terms the customer accepted at sign-up
+                properties:
+                  version: { type: [string, "null"] }
+                  agreedAt: { type: [string, "null"], format: date-time }
+                  current: { type: boolean, description: Whether that's today's version }
+              renewal:
+                type: object
+                required: [interval, at, source, endsAt, noticeDueAt, notices]
+                description: "The next collection (monthly) or renewal (yearly). From Stripe (Plan.renewsAt, written by the webhook) when it has said, otherwise worked out from the end of cooling-off. Null at when the plan has ended or ends first."
+                properties:
+                  interval: { type: string, enum: [month, year] }
+                  at: { type: [string, "null"], format: date-time }
+                  source: { type: [string, "null"], enum: [stripe, worked_out, null] }
+                  endsAt: { type: [string, "null"], format: date-time }
+                  noticeDueAt: { type: [string, "null"], format: date-time, description: "Yearly plans: when the renewal notice is due (RENEWAL_NOTICE_DAYS before)" }
+                  notices: { type: array, items: { type: object, required: [at, renewsOn], properties: { at: { type: string, format: date-time }, renewsOn: { type: [string, "null"], format: date } } } }
+        payments: { type: array, description: "Paid and failed invoices, newest first. The £0 cooling-off trial invoices are listed with trial true; they're never a payment in the dashboard's numbers.", items: { type: object, required: [id, status, amountPence, feePence, at, trial], properties: { id: { type: string }, status: { type: string, enum: [paid, failed] }, amountPence: { type: integer }, feePence: { type: [integer, "null"] }, at: { type: string, format: date-time }, trial: { type: boolean } } } }
         zeroInvoicesHidden: { type: integer }
     PackRow:
       type: object
@@ -1006,15 +1092,27 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [signups, live, active, plansLive, customers, offers, conversion]
+                required: [signups, live, active, plansLive, customers, customersPaying, customersInCoolingOff, customersAwaitingPayment, offers, conversion]
                 properties:
                   signups: { type: integer, description: "Owner accounts created in the range that still exist" }
                   live: { type: object, required: [atEnd, wentLive], properties: { atEnd: { type: integer, description: "Owner engineers live at the end of the range: the core number's divisor and the Engineers list's Live" }, wentLive: { type: integer, description: "Owner engineers whose card check passed in the range" } } }
-                  active: { type: integer, description: "Live engineers with at least one paying customer (a customer on a live plan, Direct Debit set up) at the end of the range: the Engineers list's Active" }
+                  active: { type: integer, description: "Live engineers with at least one paying customer (a customer on a live plan with a collection over £0 cleared) at the end of the range: the Engineers list's Active" }
                   plansLive: { type: integer }
-                  customers: { type: integer }
-                  offers: { type: object, required: [delivered, failed, unconfirmed], properties: { delivered: { type: integer }, failed: { type: integer }, unconfirmed: { type: integer, description: WhatsApp offers whose link hasn't been opened } } }
-                  conversion: { type: object, required: [sent, converted, rate], properties: { sent: { type: integer }, converted: { type: integer }, rate: { type: number } } }
+                  customers: { type: integer, description: "Customers on a live plan with their Direct Debit set up" }
+                  customersPaying: { type: integer, description: "Of those, customers with a collection over £0 cleared on a live plan" }
+                  customersInCoolingOff: { type: integer, description: "Customers on a live plan with no collection cleared yet whose 14-day cooling-off period hasn't ended (the £0 trial)" }
+                  customersAwaitingPayment: { type: integer, description: "Customers on a live plan past their cooling-off period with no collection cleared yet (a first payment failed or late)" }
+                  offers:
+                    type: object
+                    required: [total, delivered, failed, unconfirmed, shown]
+                    description: "Every offer made in the range (lib/admin/metrics.ts offersMade): links sent by text or WhatsApp, and plans shown on the installer's phone (delivered as they're seen). The homeowner funnel counts the same offers."
+                    properties:
+                      total: { type: integer }
+                      delivered: { type: integer }
+                      failed: { type: integer }
+                      unconfirmed: { type: integer, description: WhatsApp offers whose link hasn't been opened, and texts awaiting their receipt }
+                      shown: { type: integer, description: "Of the total, shown on the installer's phone" }
+                  conversion: { type: object, required: [sent, converted, rate], description: "Delivered offers and how many of them became an activated plan", properties: { sent: { type: integer }, converted: { type: integer }, rate: { type: number } } }
         default: { $ref: "#/components/responses/Error" }
   /dashboard/signups:
     get:
@@ -1063,7 +1161,7 @@ paths:
       parameters: [{ $ref: "#/components/parameters/from" }, { $ref: "#/components/parameters/to" }]
       responses:
         "200":
-          description: Refunds and claims are 0 until those Stripe events are received.
+          description: "Refunds are the app's recorded cooling-off and yearly refunds (a cooling-off refund gives TradeSura's fee back; a yearly refund keeps it); claims are Direct Debit indemnity claims (disputes) not overturned. net = gross - refunded - claimed; fee is after refunded fees."
           content:
             application/json:
               schema:
@@ -1088,12 +1186,27 @@ paths:
                 properties:
                   cancellations:
                     type: object
-                    required: [count, rate, activeAtStart, topReasons]
+                    required: [count, rate, activeAtStart, topReasons, items]
+                    description: Plans that went live and were cancelled in the range, cooling-off cancellations included. A plan that never went live isn't a cancellation.
                     properties:
                       count: { type: integer }
                       rate: { type: number }
                       activeAtStart: { type: integer }
                       topReasons: { type: array, items: { type: object, properties: { reason: { type: string }, count: { type: integer } } } }
+                      items:
+                        type: array
+                        description: The cancellations themselves, newest first, up to 50
+                        items:
+                          type: object
+                          required: [planId, ref, customer, engineer, cancelledAt, inCoolingOff, reason]
+                          properties:
+                            planId: { type: string }
+                            ref: { type: string }
+                            customer: { type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } }
+                            engineer: { type: object, required: [id, business], properties: { id: { type: string }, business: { type: string } } }
+                            cancelledAt: { type: string, format: date-time }
+                            inCoolingOff: { type: boolean }
+                            reason: { type: [string, "null"] }
                   failed:
                     type: object
                     required: [count, failedPence, recovered, recoveredPence, outstanding, outstandingPence, recoveryRate]
@@ -1467,7 +1580,7 @@ paths:
 
   /letters/batches:
     get:
-      summary: "Letter batches (Matt, 4 Nov), newest first, with each one's codes, claimed on the claim page, signed up and opted out. Needs letters:read."
+      summary: "Letter batches (Matt, 4 Nov), newest first, with each one's codes, claimed on the claim page, signed up and opted out. A batch recorded without codes is listed with 0 codes. Needs letters:read."
       responses:
         "200":
           description: Every batch
@@ -1475,8 +1588,9 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, letterAnswersWithoutCode]
                 properties:
+                  letterAnswersWithoutCode: { type: integer, description: "Owner accounts (not test data) that answered \"Letter\" at sign-up without a claim code: shown when no batch has been uploaded" }
                   items:
                     type: array
                     items:
@@ -1612,7 +1726,7 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [slug, name, page, spots, taken, live, released, nextInLine, foundingMembers, listed]
+                      required: [slug, name, page, spots, taken, live, released, nextInLine, foundingMembers, listed, liveEngineers, reservations, nextReleaseAt]
                       properties:
                         slug: { type: string }
                         name: { type: string }
@@ -1624,6 +1738,9 @@ paths:
                         nextInLine: { type: integer }
                         foundingMembers: { type: integer }
                         listed: { type: integer, description: Engineers the town page lists }
+                        liveEngineers: { type: integer, description: "Live engineers working in the town, Founding Members or not: a town can have live engineers and no spot taken" }
+                        reservations: { type: integer, description: "Founding reservations: letter codes claimed for the town and not yet used to sign up" }
+                        nextReleaseAt: { type: [string, "null"], format: date-time, description: "When the soonest held spot without a customer is released" }
                   page: { type: integer }
                   size: { type: integer }
                   total: { type: integer }
@@ -1639,7 +1756,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [slug, name, page, url, rules, spots, released, nextInLine, order, eligible, leadWindowMinutes]
+                required: [slug, name, page, url, rules, spots, released, nextInLine, order, eligible, leadWindowMinutes, engineers, reservations]
                 properties:
                   slug: { type: string }
                   name: { type: string }
@@ -1694,6 +1811,37 @@ paths:
                     type: array
                     items: { allOf: [{ $ref: "#/components/schemas/TownPerson" }, { type: object, required: [owner, founding, nextInLine], properties: { owner: { type: [string, "null"], description: "The owner's name, to tell apart businesses with the same name" }, founding: { type: boolean }, nextInLine: { type: boolean } } }] }
                   leadWindowMinutes: { type: integer }
+                  engineers:
+                    type: array
+                    description: "Every engineer working in the town, and why each does or doesn't count: live, on the town page, a Founding Member, holding a spot"
+                    items:
+                      allOf:
+                        - { $ref: "#/components/schemas/TownPerson" }
+                        - type: object
+                          required: [live, notLive, listed, notListed, founding, notFounding, spot, noSpot]
+                          properties:
+                            live: { type: boolean }
+                            notLive: { type: [string, "null"] }
+                            listed: { type: boolean }
+                            notListed: { type: [string, "null"] }
+                            founding: { type: boolean }
+                            notFounding: { type: [string, "null"] }
+                            spot: { type: [string, "null"], enum: [holding, released, next_in_line, elsewhere, null] }
+                            noSpot: { type: [string, "null"] }
+                  reservations:
+                    type: array
+                    description: Letter codes claimed for the town and not yet used to sign up, soonest reservation end first
+                    items:
+                      type: object
+                      required: [code, firstName, business, batch, claimedAt, reservedUntil, expired]
+                      properties:
+                        code: { type: string }
+                        firstName: { type: string }
+                        business: { type: string }
+                        batch: { type: string }
+                        claimedAt: { type: string, format: date-time }
+                        reservedUntil: { type: string, format: date-time }
+                        expired: { type: boolean }
         "404": { description: No town by that name, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         default: { $ref: "#/components/responses/Error" }
   /towns/{slug}/spots:
@@ -1710,7 +1858,7 @@ paths:
               required: [engineerId, reason]
               properties:
                 engineerId: { type: string }
-                reason: { type: string, minLength: 3, maxLength: 500 }
+                reason: { type: string, minLength: 10, maxLength: 500 }
       responses:
         "200": { description: Given, content: { application/json: { schema: { type: object, required: [spotId, givenTo], properties: { spotId: { type: string }, givenTo: { $ref: "#/components/schemas/TownPerson" } } } } } }
         "409": { description: "The town's spots are all taken, or they hold one already", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
@@ -1728,7 +1876,7 @@ paths:
               additionalProperties: false
               required: [reason, to]
               properties:
-                reason: { type: string, minLength: 3, maxLength: 500 }
+                reason: { type: string, minLength: 10, maxLength: 500 }
                 to: { type: [string, "null"], description: "An engineer ID, or null for the next in line" }
       responses:
         "200": { description: Released, content: { application/json: { schema: { type: object, required: [released, givenTo], properties: { released: { type: string, description: The engineer who held it }, givenTo: { oneOf: [{ $ref: "#/components/schemas/TownPerson" }, { type: "null" }], description: "Who has it now; null while nobody's next in line" } } } } } }
@@ -1802,7 +1950,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /engineers/{engineerId}/reviews:
     get:
-      summary: "Every review the engineer has, newest first, removed ones marked (Matt, 4 Nov, section 9): nothing is edited or hidden. Needs engineers:read."
+      summary: "Every review the engineer has, newest first, removed, held and reported ones marked (Matt, 4 Nov, section 9): nothing is edited. Needs engineers:read."
       parameters: [{ $ref: "#/components/parameters/engineerId" }]
       responses:
         "200": { description: Reviews, content: { application/json: { schema: { $ref: "#/components/schemas/Reviews" } } } }
@@ -1815,6 +1963,172 @@ paths:
       responses:
         "200": { description: Removed, content: { application/json: { schema: { type: object, required: [id, removed], properties: { id: { type: string }, removed: { const: true } } } } } }
         "409": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /reviews:
+    get:
+      summary: "Every review across installers, for moderation (client, 17 Dec). reported: an open report by the engineer or an admin, oldest first; held: off the public page, oldest first; removed; all, newest first. Counts for every tab come with every page. Reviews of deleted accounts are left out. Needs reviews:read."
+      parameters:
+        - { name: tab, in: query, schema: { type: string, enum: [reported, held, removed, all], default: reported } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "The comment, the customer's name, the business, or a plan ref" }
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/size" }
+      responses:
+        "200":
+          description: Reviews
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, size, total, counts]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ModeratedReview" } }
+                  page: { type: integer }
+                  size: { type: integer }
+                  total: { type: integer }
+                  counts: { type: object, required: [reported, held, removed, all], properties: { reported: { type: integer }, held: { type: integer }, removed: { type: integer }, all: { type: integer } } }
+        default: { $ref: "#/components/responses/Error" }
+  /reviews/{ratingId}/flag:
+    post:
+      summary: "Report a published review for a second look; it stays public. Recorded as review_flagged. 409 when it's already reported or removed. Needs reviews:moderate."
+      parameters: [{ name: ratingId, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Reason" } } } }
+      responses:
+        "200": { description: The review, content: { application/json: { schema: { $ref: "#/components/schemas/ModeratedReview" } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /reviews/{ratingId}/hold:
+    post:
+      summary: "Hold a review off the public page (and out of the rating, the Founding ranking and the record's average) until it's kept or removed. Recorded as review_held. 409 when it's already held or removed. Needs reviews:moderate."
+      parameters: [{ name: ratingId, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Reason" } } } }
+      responses:
+        "200": { description: The review, content: { application/json: { schema: { $ref: "#/components/schemas/ModeratedReview" } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /reviews/{ratingId}/keep:
+    post:
+      summary: "Decide a reported or held review stays: it's published again and the report closed. Recorded as review_kept with the note. 409 when it isn't reported or held. Needs reviews:moderate."
+      parameters: [{ name: ratingId, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Reason" } } } }
+      responses:
+        "200": { description: The review, content: { application/json: { schema: { $ref: "#/components/schemas/ModeratedReview" } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /reviews/{ratingId}/remove:
+    post:
+      summary: "Take a review down for clear abuse, as the app's own removal does (never for a low score). Recorded as review_reported (via reviews) and rating_removed. 409 once it's down. Needs reviews:report."
+      parameters: [{ name: ratingId, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Reason" } } } }
+      responses:
+        "200": { description: The review, content: { application/json: { schema: { $ref: "#/components/schemas/ModeratedReview" } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /inbox:
+    get:
+      summary: "Needs action (client, 17 Dec): customer problem and safety reports (last 180 days; customers:read), the verification queue (verification:read), failed cooling-off refunds, cancellations that didn't go through (until the plan is cancelled) and failed payments not recovered (customers:read), and Founding reservations ending or new, top spots ending without a customer and spots released (towns:read). A section is null without its permission. Customer reports list safety complaints first, then gas emergency wording, then the rest newest first. Each section comes 50 at a time (reports, payments, founding: the page of each). Items marked as handled are left out; handled lists the last 20. Test data left out. Needs inbox:read."
+      parameters:
+        - { name: reports, in: query, schema: { type: integer, minimum: 1, maximum: 1000 }, description: Page of customer reports }
+        - { name: payments, in: query, schema: { type: integer, minimum: 1, maximum: 1000 }, description: Page of failed payments }
+        - { name: founding, in: query, schema: { type: integer, minimum: 1, maximum: 1000 }, description: Page of Founding items }
+      responses:
+        "200":
+          description: The inbox
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reports, verification, payments, founding, handled]
+                properties:
+                  reports: { $ref: "#/components/schemas/InboxSection" }
+                  verification:
+                    type: [object, "null"]
+                    required: [total, counts, items]
+                    properties:
+                      total: { type: integer, description: Card check, register check and re-checks waiting }
+                      counts: { type: object, properties: { card: { type: integer }, register: { type: integer }, no_card: { type: integer }, recheck: { type: integer }, duplicates: { type: integer } } }
+                      items: { type: array, maxItems: 5, items: { type: object, required: [id, name, business, stage, waitingSince], properties: { id: { type: string }, name: { type: string }, business: { type: string }, stage: { type: string }, waitingSince: { type: [string, "null"], format: date-time } } } }
+                  payments: { $ref: "#/components/schemas/InboxSection" }
+                  founding: { $ref: "#/components/schemas/InboxSection" }
+                  handled: { type: array, items: { type: object, required: [key, title, note, by, at], properties: { key: { type: string }, title: { type: string }, note: { type: [string, "null"] }, by: { type: [string, "null"] }, at: { type: string, format: date-time } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /inbox/resolve:
+    post:
+      summary: "Mark an inbox item as handled, with an optional note (inbox_item_resolved). A failed payment that fails again comes back as a new item. 404 when it isn't waiting (or the admin can't see its kind); 409 when someone already marked it. Needs inbox:resolve."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [key], properties: { key: { type: string }, note: { type: string, maxLength: 500 } } } } } }
+      responses:
+        "200": { description: Handled, content: { application/json: { schema: { type: object, required: [key, resolved], properties: { key: { type: string }, resolved: { const: true } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /referrals:
+    get:
+      summary: "Engineers who referred others (client, 17 Dec): how many they referred and how many of those are live, what they earned (25% of TradeSura's fee in the invitee's first 12 months, then 10%), what's been paid to them and what's owed. Test data left out. Needs referrals:read."
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: Business name or referral code }
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/size" }
+      responses:
+        "200":
+          description: Referrers, most earned first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, size, total, totals, rules]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, business, code, referred, referredLive, earnedPence, paidPence, owedPence, lastEarnedAt, payoutsEnabled]
+                      properties:
+                        id: { type: string }
+                        business: { type: string }
+                        code: { type: [string, "null"] }
+                        referred: { type: integer }
+                        referredLive: { type: integer }
+                        earnedPence: { type: integer }
+                        paidPence: { type: integer }
+                        owedPence: { type: integer }
+                        lastEarnedAt: { type: [string, "null"], format: date-time }
+                        payoutsEnabled: { type: boolean }
+                  page: { type: integer }
+                  size: { type: integer }
+                  total: { type: integer }
+                  totals: { type: object, required: [referrers, referred, earnedPence, paidPence, owedPence], properties: { referrers: { type: integer }, referred: { type: integer }, earnedPence: { type: integer }, paidPence: { type: integer }, owedPence: { type: integer } } }
+                  rules: { type: object, required: [firstYearPercent, lifetimePercent, firstYearMonths], properties: { firstYearPercent: { type: integer }, lifetimePercent: { type: integer }, firstYearMonths: { type: integer } } }
+        default: { $ref: "#/components/responses/Error" }
+  /referrals/payouts:
+    get:
+      summary: "Each referral earning, newest first: paid (a Stripe transfer to the referrer), owed, and why it's owed (payouts_off: the referrer can't take payouts yet; transfer_failed: they can, and the transfer didn't go), or reversed (its payment was refunded in cooling-off: amountPence is 0, reversed says what it was and whether a sent transfer was taken back). Needs referrals:read."
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [paid, owed, reversed] } }
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/size" }
+      responses:
+        "200":
+          description: Earnings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, size, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, at, referrer, invitee, invoiceId, feePence, ratePercent, amountPence, transferId, status, owedBecause, reversed]
+                      properties:
+                        id: { type: string }
+                        at: { type: string, format: date-time }
+                        referrer: { type: object, required: [id, business], properties: { id: { type: string }, business: { type: string } } }
+                        invitee: { type: object, required: [id, business], properties: { id: { type: string }, business: { type: string } } }
+                        invoiceId: { type: string }
+                        feePence: { type: integer }
+                        ratePercent: { type: integer }
+                        amountPence: { type: integer }
+                        transferId: { type: [string, "null"] }
+                        status: { type: string, enum: [paid, owed, reversed] }
+                        owedBecause: { type: [string, "null"], enum: [payouts_off, transfer_failed, null] }
+                        reversed: { type: [object, "null"], required: [at, amountPence, takenBack], properties: { at: { type: string, format: date-time }, amountPence: { type: integer }, takenBack: { type: boolean } } }
+                  page: { type: integer }
+                  size: { type: integer }
+                  total: { type: integer }
         default: { $ref: "#/components/responses/Error" }
   /engineers/{engineerId}/statements:
     get:
@@ -2021,6 +2335,20 @@ paths:
       parameters: [{ $ref: "#/components/parameters/customerId" }]
       responses:
         "200": { description: The customer, content: { application/json: { schema: { $ref: "#/components/schemas/CustomerDetail" } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /customers/{customerId}/notices:
+    get:
+      summary: "The customer's notices, the evidence log (client, 17 Dec): every email TradeSura sent them (OutboundEmail, from this release), every text sent or failed to their number, the cancellation request, the end date confirmed and how, refunds, renewal and price notices, reports, the terms version they agreed and the cooling-off dates. Newest first. Older plans get the request and end date worked out from the plan (derived). Needs customers:read."
+      parameters: [{ $ref: "#/components/parameters/customerId" }, { $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/size" }]
+      responses:
+        "200": { description: Notices, content: { application/json: { schema: { type: object, required: [items, page, size, total], properties: { items: { type: array, items: { $ref: "#/components/schemas/Notice" } }, page: { type: integer }, size: { type: integer }, total: { type: integer } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /customers/{customerId}/notices/export:
+    get:
+      summary: Every notice, as NDJSON for the evidence export. Needs data:export.
+      parameters: [{ $ref: "#/components/parameters/customerId" }]
+      responses:
+        "200": { description: "One Notice per line, then {\"end\":true,\"count\":N}", content: { application/x-ndjson: {} } }
         default: { $ref: "#/components/responses/Error" }
   /customers/{customerId}/activity:
     get:

@@ -5,11 +5,13 @@ import { AdminApiError, conflict, notFound } from "@/lib/admin-api/route";
 import type { AdminPrincipal } from "@/lib/admin-api/token";
 import { CLAUSE_TEMPLATES } from "@/lib/clauses";
 import { checkWording } from "@/lib/compliance/blocklist";
-import { testMarks } from "@/lib/admin/metrics";
+import { offersMade, testMarks } from "@/lib/admin/metrics";
 import {
   VISIT_REASONS,
   defaultContent,
   isVisitReason,
+  labelProblem,
+  safeLabel,
   type Preselect,
   type ReasonContent,
 } from "@/lib/visit-reasons";
@@ -132,7 +134,7 @@ function summarise(reason: string, rows: Row[]): ReasonSummary {
   const share = shares(rows);
   return {
     reason,
-    label: rows[0].label,
+    label: safeLabel(reason, rows[0].label),
     shipped,
     active: rows.some((r) => r.active),
     sortOrder: rows[0].sortOrder,
@@ -207,7 +209,17 @@ export type VariantInput = {
   followUp7d: string;
 };
 
+export function labelWording(label: string): void {
+  const phrase = labelProblem(label);
+  if (phrase) {
+    throw new AdminApiError(400, "VALIDATION", `A visit reason's label can't say "${phrase}" (engineer terms 6.3.2). Name the work instead.`, {
+      label: [`"${phrase}" isn't allowed in a reason's label.`],
+    });
+  }
+}
+
 export function checkContentWording(input: VariantInput): void {
+  labelWording(input.label);
   const fields: [string, string[]][] = [
     ["headline", [input.headline]],
     ["worries", input.worries],
@@ -315,6 +327,7 @@ export function reasonKey(label: string): string {
 export async function addReason(admin: AdminPrincipal, label: string): Promise<ReasonSummary> {
   const reason = reasonKey(label);
   if (!KEY.test(reason)) throw new AdminApiError(400, "VALIDATION", "Give the reason a name with some letters in it.", { label: ["Give the reason a name with some letters in it."] });
+  labelWording(label);
   return prisma.$transaction(async (db) => {
     const all = await db.visitReasonContent.findMany();
     const keys = new Set([...VISIT_REASONS, ...all.map((r) => r.reason)]);
@@ -373,35 +386,25 @@ export type ConversionTotals = Pick<ConversionRow, "offers" | "viewed" | "joined
 export type ConversionReport = { from: string; to: string; joinedNowHours: number; totals: ConversionTotals; rows: ConversionRow[] };
 export type ConversionScope = { engineerId: string } | { soldById: string };
 
+export const NO_REASON = "not_given";
+export const NO_REASON_LABEL = "No reason given";
+
 export async function conversionReport(range: { from: Date; to: Date }, scope?: ConversionScope): Promise<ConversionReport> {
-  const [sessions, marks, labels] = await Promise.all([
-    prisma.offerSession.findMany({
-      where: { createdAt: { gte: range.from, lt: range.to }, ...(scope ?? {}) },
-      select: { engineerId: true, reason: true, variant: true, channel: true, createdAt: true, planId: true },
-    }),
-    testMarks(),
-    listReasons(),
-  ]);
-  const test = new Set(scope ? [] : marks.engineers);
-  const real = sessions.filter((s) => !test.has(s.engineerId));
-  const planIds = real.map((s) => s.planId).filter((id): id is string => Boolean(id));
-  const plans = new Map<string, { linkOpenedAt: Date | null; activatedAt: Date | null }>();
-  for (let i = 0; i < planIds.length; i += 1000) {
-    const batch = await prisma.plan.findMany({ where: { id: { in: planIds.slice(i, i + 1000) } }, select: { id: true, linkOpenedAt: true, activatedAt: true } });
-    for (const p of batch) plans.set(p.id, p);
-  }
+  const marks = await testMarks();
+  const [made, labels] = await Promise.all([offersMade(marks, range, scope), listReasons()]);
   const labelOf = new Map(labels.map((l) => [l.reason, l.label]));
   const rows = new Map<string, ConversionRow>();
-  for (const s of real) {
-    const key = `${s.reason}\u0000${s.variant}`;
+  for (const s of made) {
+    const reason = s.reason ?? NO_REASON;
+    const variant = s.variant ?? "A";
+    const key = `${reason}\u0000${variant}`;
     let row = rows.get(key);
     if (!row) {
-      row = { reason: s.reason, label: labelOf.get(s.reason) ?? defaultContent("other").label, variant: s.variant, offers: 0, viewed: 0, joined: 0, thinking: 0, joinedLater: 0 };
+      row = { reason, label: reason === NO_REASON ? NO_REASON_LABEL : (labelOf.get(reason) ?? defaultContent("other").label), variant, offers: 0, viewed: 0, joined: 0, thinking: 0, joinedLater: 0 };
       rows.set(key, row);
     }
-    const plan = s.planId ? plans.get(s.planId) : undefined;
-    const viewed = s.channel === "show" || Boolean(plan?.linkOpenedAt);
-    const joinedAfterMs = plan?.activatedAt ? plan.activatedAt.getTime() - s.createdAt.getTime() : null;
+    const viewed = s.channel === "show" || Boolean(s.openedAt);
+    const joinedAfterMs = s.activatedAt ? s.activatedAt.getTime() - s.sentAt.getTime() : null;
     const joinedNow = joinedAfterMs !== null && joinedAfterMs <= JOINED_NOW_HOURS * 3_600_000;
     row.offers++;
     if (viewed) row.viewed++;

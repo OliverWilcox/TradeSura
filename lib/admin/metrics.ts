@@ -34,7 +34,7 @@ export const ACTIVE_WINDOW_DAYS = 7;
  * cooling-off trial invoices; once the trial set-up changes, set this to false.
  * They never count as a payment either way.
  */
-export const HIDE_ZERO_INVOICES = true;
+export const HIDE_ZERO_INVOICES = false;
 
 const DAY_MS = 86_400_000;
 
@@ -113,11 +113,70 @@ export async function payments(marks: TestMarks, opts: { from?: Date; to?: Date;
   });
 }
 
-/** Totals of some payments: how many, how much, and TradeSura's fee on them. */
-export function paymentTotals(ps: Payment[]) {
+export type Refund = { at: Date; planId: string; amountPence: number; feeRefundedPence: number };
+export type Claim = { at: Date; planId: string | null; amountPence: number };
+
+/**
+ * Refunds made on real plans, from the refund events the app records when
+ * Stripe takes them: a cooling-off refund gives TradeSura's fee back with
+ * the payment; a yearly refund keeps it (terms 8.4.3, feeKept), or gave back
+ * its share before that rule.
+ */
+export async function refunds(marks: TestMarks, opts: { from?: Date; to?: Date } = {}): Promise<Refund[]> {
+  const events = await prisma.event.findMany({
+    where: { name: { in: ["cooling_off_refund", "yearly_refund"] }, ts: { ...(opts.from ? { gte: opts.from } : {}), ...(opts.to ? { lt: opts.to } : {}) } },
+    orderBy: { ts: "asc" },
+    select: { name: true, ts: true, meta: true },
+  });
+  const metaOf = (m: unknown) => (m && typeof m === "object" ? (m as Record<string, unknown>) : {});
+  const planIds = [...new Set(events.map((e) => metaOf(e.meta).planId).filter((v): v is string => typeof v === "string"))];
+  const real = new Set(
+    planIds.length ? (await prisma.plan.findMany({ where: { id: { in: planIds }, ...realPlanWhere(marks) }, select: { id: true } })).map((p) => p.id) : [],
+  );
+  const out: Refund[] = [];
+  for (const e of events) {
+    const m = metaOf(e.meta);
+    const planId = typeof m.planId === "string" ? m.planId : null;
+    const amount = typeof m.amountPence === "number" ? m.amountPence : 0;
+    if (!planId || !real.has(planId) || amount <= 0) continue;
+    const paid = typeof m.paidPence === "number" && m.paidPence > 0 ? m.paidPence : null;
+    const feeRefundedPence =
+      e.name === "cooling_off_refund"
+        ? computeApplicationFeePence(amount)
+        : m.feeKept
+          ? 0
+          : paid
+            ? Math.round((computeApplicationFeePence(paid) * amount) / paid)
+            : 0;
+    out.push({ at: e.ts, planId, amountPence: amount, feeRefundedPence });
+  }
+  return out;
+}
+
+/** Direct Debit indemnity claims on real plans (Stripe reports them as disputes), unless the claim was overturned. */
+export async function claims(marks: TestMarks, opts: { from?: Date; to?: Date } = {}): Promise<Claim[]> {
+  const rows = await prisma.planDispute.findMany({
+    where: {
+      status: { not: "won" },
+      createdAt: { ...(opts.from ? { gte: opts.from } : {}), ...(opts.to ? { lt: opts.to } : {}) },
+      engineerId: { notIn: marks.engineers },
+    },
+    select: { createdAt: true, planId: true, amountPence: true },
+  });
+  const planIds = [...new Set(rows.map((r) => r.planId).filter((v): v is string => Boolean(v)))];
+  const real = new Set(
+    planIds.length ? (await prisma.plan.findMany({ where: { id: { in: planIds }, ...realPlanWhere(marks) }, select: { id: true } })).map((p) => p.id) : [],
+  );
+  return rows.filter((r) => !r.planId || real.has(r.planId)).map((r) => ({ at: r.createdAt, planId: r.planId, amountPence: r.amountPence }));
+}
+
+/** Totals of some payments: how many, how much, what went back in refunds and claims, and TradeSura's fee after its refunded share. */
+export function paymentTotals(ps: Payment[], rs: Refund[] = [], cs: Claim[] = []) {
   const gross = ps.reduce((n, p) => n + p.amountPence, 0);
-  // Refunds and Direct Debit claims aren't among the events the webhook stores yet.
-  return { count: ps.length, grossPence: gross, refundedPence: 0, claimedPence: 0, netPence: gross, feePence: ps.reduce((n, p) => n + p.feePence, 0) };
+  const refunded = rs.reduce((n, r) => n + r.amountPence, 0);
+  const claimed = cs.reduce((n, c) => n + c.amountPence, 0);
+  const fee = ps.reduce((n, p) => n + p.feePence, 0) - rs.reduce((n, r) => n + r.feeRefundedPence, 0);
+  return { count: ps.length, grossPence: gross, refundedPence: refunded, claimedPence: claimed, netPence: gross - refunded - claimed, feePence: fee };
 }
 
 /** When each plan was first paid for, from payments(). */
@@ -184,9 +243,105 @@ export async function offers(marks: TestMarks, opts: { from?: Date; to?: Date; p
   });
 }
 
+export type MadeChannel = OfferChannel | "show";
+
+export type OfferMade = {
+  key: string;
+  planId: string | null;
+  engineerId: string;
+  customerId: string | null;
+  soldById: string | null;
+  channel: MadeChannel;
+  sentAt: Date;
+  openedAt: Date | null;
+  activatedAt: Date | null;
+  delivery: Delivery;
+  reason: string | null;
+  variant: string | null;
+};
+
+type MadeRow = {
+  key: string;
+  planId: string | null;
+  engineerId: string;
+  customerId: string | null;
+  soldById: string | null;
+  channel: string | null;
+  sentAt: Date;
+  openedAt: Date | null;
+  activatedAt: Date | null;
+  smsId: string | null;
+  deliveredAt: Date | null;
+  failedAt: Date | null;
+  reason: string | null;
+  variant: string | null;
+};
+
+export type MadeScope = { engineerId: string } | { soldById: string };
+
+export async function offersMade(marks: TestMarks, range: Range, scope?: MadeScope): Promise<OfferMade[]> {
+  const real = scope
+    ? Prisma.sql`TRUE`
+    : Prisma.sql`e."deletedAt" IS NULL AND NOT (e.id = ANY(${marks.engineers}::text[])) AND (p."customerId" IS NULL OR NOT (p."customerId" = ANY(${marks.customers}::text[])))`;
+  const linkScope = !scope
+    ? Prisma.empty
+    : "engineerId" in scope
+      ? Prisma.sql`AND p."engineerId" = ${scope.engineerId}`
+      : Prisma.sql`AND COALESCE(p."soldById", s."soldById") = ${scope.soldById}`;
+  const showScope = !scope
+    ? Prisma.empty
+    : "engineerId" in scope
+      ? Prisma.sql`AND os."engineerId" = ${scope.engineerId}`
+      : Prisma.sql`AND os."soldById" = ${scope.soldById}`;
+  const rows = await bounded(prisma.$queryRaw<MadeRow[]>`
+    SELECT 'sent:' || s."planId" AS key, p.id AS "planId", p."engineerId", p."customerId", COALESCE(p."soldById", s."soldById") AS "soldById",
+      s.channel, s.ts AS "sentAt", p."linkOpenedAt" AS "openedAt", p."activatedAt", t.id AS "smsId", t."deliveredAt", t."failedAt",
+      COALESCE(os.reason, s.reason) AS reason, os.variant
+    FROM (
+      SELECT DISTINCT ON (meta->>'planId') meta->>'planId' AS "planId", meta->>'channel' AS channel, meta->>'smsId' AS "smsId",
+        meta->>'soldById' AS "soldById", meta->>'reason' AS reason, ts
+      FROM "Event"
+      WHERE name = 'offer_sent' AND ts >= ${range.from} AND ts < ${range.to}
+      ORDER BY meta->>'planId', ts
+    ) s
+    JOIN "Plan" p ON p.id = s."planId"
+    JOIN "Engineer" e ON e.id = p."engineerId"
+    LEFT JOIN "OutboundSms" t ON t.id = s."smsId"
+    LEFT JOIN "OfferSession" os ON os."planId" = p.id
+    WHERE ${real} ${linkScope}
+    UNION ALL
+    SELECT 'shown:' || os.id AS key, p.id AS "planId", os."engineerId", p."customerId", os."soldById",
+      'show' AS channel, os."createdAt" AS "sentAt", NULL::timestamp AS "openedAt", p."activatedAt", NULL AS "smsId", NULL::timestamp AS "deliveredAt", NULL::timestamp AS "failedAt",
+      os.reason, os.variant
+    FROM "OfferSession" os
+    JOIN "Engineer" e ON e.id = os."engineerId"
+    LEFT JOIN "Plan" p ON p.id = os."planId"
+    WHERE os.channel = 'show' AND os."createdAt" >= ${range.from} AND os."createdAt" < ${range.to} AND ${real} ${showScope}
+    UNION ALL
+    SELECT 'session:' || os.id AS key, p.id AS "planId", os."engineerId", p."customerId", COALESCE(p."soldById", os."soldById") AS "soldById",
+      os.channel, os."createdAt" AS "sentAt", p."linkOpenedAt" AS "openedAt", p."activatedAt", NULL AS "smsId", NULL::timestamp AS "deliveredAt", NULL::timestamp AS "failedAt",
+      os.reason, os.variant
+    FROM "OfferSession" os
+    JOIN "Engineer" e ON e.id = os."engineerId"
+    LEFT JOIN "Plan" p ON p.id = os."planId"
+    WHERE os.channel <> 'show' AND os."createdAt" >= ${range.from} AND os."createdAt" < ${range.to} AND ${real} ${showScope}
+      AND NOT EXISTS (
+        SELECT 1 FROM "Event" ev
+        WHERE ev.name = 'offer_sent' AND ev.meta->>'planId' = os."planId"
+          AND ev.ts >= os."createdAt" - INTERVAL '1 day' AND ev.ts < os."createdAt" + INTERVAL '1 day'
+      )
+    ORDER BY "sentAt"`);
+  return rows.map(({ smsId, deliveredAt, failedAt, ...r }) => {
+    const channel: MadeChannel = r.channel === "show" ? "show" : r.channel === "whatsapp" ? "whatsapp" : "sms";
+    const delivery: Delivery = channel === "show" ? "delivered" : deliveryOf({ channel, openedAt: r.openedAt, text: smsId ? { deliveredAt, failedAt } : null });
+    return { ...r, channel, delivery };
+  });
+}
+
 /** Offers counted the way every headline counts them: delivered, with the others beside. */
-export function offerCounts(os: Offer[]) {
+export function offerCounts(os: { delivery: Delivery }[]) {
   return {
+    total: os.length,
     delivered: os.filter((o) => o.delivery === "delivered").length,
     failed: os.filter((o) => o.delivery === "failed").length,
     unconfirmed: os.filter((o) => o.delivery === "unconfirmed").length,
@@ -229,15 +384,42 @@ export async function liveEngineerIds(marks: TestMarks, at: Date, engineerIds?: 
   return new Set(rows.map((r) => r.id));
 }
 
-export async function payingCustomerCounts(marks: TestMarks, at: Date, engineerIds?: string[]): Promise<Map<string, number>> {
+export type LivePlanRow = { planId: string; engineerId: string; customerId: string; paid: boolean; inCoolingOff: boolean };
+
+export async function livePlansAt(marks: TestMarks, at: Date, engineerIds?: string[]): Promise<LivePlanRow[]> {
   const when = capNow(at);
-  const rows = await prisma.$queryRaw<{ id: string; n: bigint }[]>`
-    SELECT p."engineerId" AS id, COUNT(DISTINCT p."customerId") AS n FROM "Plan" p JOIN "Engineer" e ON e.id = p."engineerId"
+  const rows = await bounded(prisma.$queryRaw<{ planId: string; engineerId: string; customerId: string; coolingOffEndsAt: Date | null }[]>`
+    SELECT p.id AS "planId", p."engineerId", p."customerId", p."coolingOffEndsAt" FROM "Plan" p JOIN "Engineer" e ON e.id = p."engineerId"
     WHERE p."activatedAt" < ${when} AND (p."cancelledAt" IS NULL OR p."cancelledAt" >= ${when}) AND p."mandateStatus" <> 'pending'
       AND ${realPlanSql(marks)}
-      ${engineerIds ? Prisma.sql`AND p."engineerId" = ANY(${engineerIds}::text[])` : Prisma.empty}
-    GROUP BY 1`;
-  return new Map(rows.map((r) => [r.id, Number(r.n)]));
+      ${engineerIds ? Prisma.sql`AND p."engineerId" = ANY(${engineerIds}::text[])` : Prisma.empty}`);
+  if (!rows.length) return [];
+  const paid = new Set((await payments(marks, { to: when, planIds: rows.map((r) => r.planId) })).map((p) => p.planId));
+  return rows.map(({ coolingOffEndsAt, ...r }) => ({ ...r, paid: paid.has(r.planId), inCoolingOff: Boolean(coolingOffEndsAt && coolingOffEndsAt > when) }));
+}
+
+export function payingCustomersOf(rows: LivePlanRow[]): Map<string, number> {
+  const seen = new Map<string, Set<string>>();
+  for (const r of rows) {
+    if (!r.paid) continue;
+    const set = seen.get(r.engineerId) ?? new Set<string>();
+    set.add(r.customerId);
+    seen.set(r.engineerId, set);
+  }
+  return new Map([...seen].map(([id, set]) => [id, set.size]));
+}
+
+/** Customers with nothing collected yet: still inside their 14-day cooling-off period, or past it with the first payment not in (failed or late). */
+export function unpaidCustomersOf(rows: LivePlanRow[]): { coolingOff: number; awaitingPayment: number } {
+  const paid = new Set(rows.filter((r) => r.paid).map((r) => r.customerId));
+  const unpaid = rows.filter((r) => !paid.has(r.customerId));
+  const coolingOff = new Set(unpaid.filter((r) => r.inCoolingOff).map((r) => r.customerId));
+  const awaiting = new Set(unpaid.filter((r) => !coolingOff.has(r.customerId)).map((r) => r.customerId));
+  return { coolingOff: coolingOff.size, awaitingPayment: awaiting.size };
+}
+
+export async function payingCustomerCounts(marks: TestMarks, at: Date, engineerIds?: string[]): Promise<Map<string, number>> {
+  return payingCustomersOf(await livePlansAt(marks, at, engineerIds));
 }
 
 export async function activeEngineerIds(marks: TestMarks, at: Date, engineerIds?: string[]): Promise<Set<string>> {

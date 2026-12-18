@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { getEngineerId } from "@/lib/auth";
 import { track } from "@/lib/track";
 import { AddressInput, saveAddresses } from "@/lib/addresses";
+import { townChanged } from "@/lib/founding";
 
 // The engineer's trading address (sets their town and town page) and where
 // their post goes: "same" as trading, or an address of its own.
@@ -28,5 +29,6 @@ export async function PUT(req: Request) {
   }
   const saved = await prisma.$transaction((tx) => saveAddresses(tx, engineerId, parsed.data, { source: "engineer" }));
   await track("addresses_changed", { type: "ENGINEER", id: engineerId }, { townChanged: saved.townBefore !== saved.town, sameAsTrading: saved.correspondenceSameAsTrading });
+  await townChanged(saved.townSlugBefore, saved.townSlug);
   return NextResponse.json({ ok: true, town: saved.town, correspondenceSameAsTrading: saved.correspondenceSameAsTrading });
 }
