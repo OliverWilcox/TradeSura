@@ -18,6 +18,8 @@ import { neighbourReferrer } from "@/lib/neighbour-referral";
 import { markDetailsJoined } from "@/lib/details-request";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { idempotent } from "@/lib/idempotency";
+import { requestIp } from "@/lib/claim";
+import { recentAttempts } from "@/lib/enquiries";
 
 const Body = z.object({
   tierId: z.string().min(1),
@@ -38,6 +40,12 @@ const Body = z.object({
   nref: z.string().max(40).optional(),
 });
 
+// A brake on one visitor starting sign-ups over and over (each makes a plan,
+// a Stripe customer and two texts): 10 in 10 minutes per IP, counted in
+// Event like the letter lookups (lib/claim.ts).
+const SIGNUP_STARTS_PER_WINDOW = 10;
+const SIGNUP_START_WINDOW_MINUTES = 10;
+
 // Public plan page (C1) → embedded checkout. No pre-created plan and no
 // doorstep token: creates the Customer + Plan cold, then returns the Stripe
 // confirmation secret for the inline Payment Element (customer never leaves
@@ -48,6 +56,14 @@ export function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
 }
 
 async function start(req: Request, ctx: { params: Promise<{ slug: string }> }) {
+  const ip = requestIp(req.headers);
+  if ((await recentAttempts("signup_start", ip, SIGNUP_START_WINDOW_MINUTES)) >= SIGNUP_STARTS_PER_WINDOW) {
+    return NextResponse.json(
+      { error: "Too many tries. Wait a few minutes and try again." },
+      { status: 429, headers: { "Retry-After": String(SIGNUP_START_WINDOW_MINUTES * 60) } },
+    );
+  }
+  await track("signup_start", { type: "SYSTEM" }, { ip });
   const { slug } = await ctx.params;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

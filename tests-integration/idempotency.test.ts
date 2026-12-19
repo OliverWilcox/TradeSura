@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { deleteExpiredIdempotencyKeys, idempotent } from "@/lib/idempotency";
+import { POST as start } from "@/app/api/p/[slug]/start/route";
 import { resetDb } from "./helpers";
 
-// Idempotency keys on the sign-up and plan changes.
+// Idempotency keys on the sign-up and plan changes, and the sign-up's per-IP brake.
 
 beforeEach(resetDb);
 
@@ -81,5 +82,15 @@ describe("idempotent", () => {
     await idempotent(post({ a: 1 }, { "idempotency-key": KEY }), "p.start", counter().work);
     expect(await deleteExpiredIdempotencyKeys(new Date(Date.now() + 23 * 3600_000))).toBe(0);
     expect(await deleteExpiredIdempotencyKeys(new Date(Date.now() + 25 * 3600_000))).toBe(1);
+  });
+});
+
+describe("POST /api/p/{slug}/start", () => {
+  it("brakes one IP after 10 starts in 10 minutes", async () => {
+    const call = (ip: string) => start(post({}, { "x-forwarded-for": ip }, "/api/p/nobody/start"), { params: Promise.resolve({ slug: "nobody" }) });
+    for (let i = 0; i < 10; i++) expect((await call("203.0.113.7")).status).toBe(400);
+    const braked = await call("203.0.113.7");
+    expect([braked.status, braked.headers.get("retry-after")]).toEqual([429, "600"]);
+    expect((await call("203.0.113.8")).status).toBe(400);
   });
 });
