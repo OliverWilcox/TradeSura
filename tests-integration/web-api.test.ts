@@ -176,6 +176,18 @@ describe("GET /engineers/{slug}", () => {
     expect(res.body.tiers).toHaveLength(1);
   });
 
+  it("says whether sign-ups are open, by the same gates as /api/p/{slug}/start", async () => {
+    const e = await listed({ slug: "gates", stripeAccountId: "acct_web_gates", stripeChargesEnabled: true });
+    const open = async () => (await web(engineer, { params: { slug: "gates" } })).body.takingSignups;
+    expect(await open()).toBe(true);
+    await prisma.engineer.update({ where: { id: e.id }, data: { stripeChargesEnabled: false } });
+    expect(await open()).toBe(false);
+    await prisma.engineer.update({ where: { id: e.id }, data: { stripeChargesEnabled: true, stripeAccountId: null } });
+    expect(await open()).toBe(false);
+    await prisma.engineer.update({ where: { id: e.id }, data: { stripeAccountId: "acct_web_gates", gasSafeVerifiedAt: null } });
+    expect(await open()).toBe(false);
+  });
+
   it("answers moved for an old slug, and 404 for gone or unknown ones", async () => {
     await listed({ slug: "new-name", previousSlugs: ["old-name"] });
     await listed({ slug: "left", leftAt: daysAgo(1) });

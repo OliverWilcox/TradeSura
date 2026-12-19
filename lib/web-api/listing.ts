@@ -6,6 +6,7 @@ import { COUNTED } from "@/lib/ratings";
 import { foundingMemberIds, rankingFacts, spotsLeft, TOP_SPOTS_PER_TOWN } from "@/lib/founding";
 import { LISTED_ENGINEER_WHERE } from "@/lib/town";
 import { currentSlugFor } from "@/lib/slug";
+import { offerBlockedReason } from "@/lib/verification-state";
 import { page, pageArgs, type Page } from "@/lib/admin-api/pagination";
 
 // What the homeowner website reads (TradeSura_Web docs/openapi.yaml, "Listing").
@@ -190,9 +191,20 @@ async function distribution(engineerId: string): Promise<number[]> {
 // ---------- one engineer ----------
 
 const GONE_FIELDS = { leftAt: true, deletedAt: true, bannedAt: true, ownerId: true } as const;
+const SIGNUP_FIELDS = { gasSafeVerifiedAt: true, pausedAt: true, stripeAccountId: true, stripeChargesEnabled: true } as const;
+
+/**
+ * The same two gates /api/p/{slug}/start applies (Review 4): Gas Safe checked,
+ * not paused or banned, and payments set up. The embed page hides Join on the
+ * first; the website hides its form on either, so nobody fills one in to be
+ * turned away.
+ */
+function takesSignups(e: { gasSafeVerifiedAt: Date | null; pausedAt: Date | null; bannedAt: Date | null; stripeAccountId: string | null; stripeChargesEnabled: boolean }): boolean {
+  return !offerBlockedReason(e) && Boolean(e.stripeAccountId) && e.stripeChargesEnabled;
+}
 
 export type EngineerAnswer =
-  | ({ kind: "engineer"; listed: boolean; callPhone: string | null; qualifications: string[]; distribution: number[]; tiers: ReturnType<typeof tierOf>[]; latestReviews: Review[] } & ListedEngineer)
+  | ({ kind: "engineer"; listed: boolean; takingSignups: boolean; callPhone: string | null; qualifications: string[]; distribution: number[]; tiers: ReturnType<typeof tierOf>[]; latestReviews: Review[] } & ListedEngineer)
   | { kind: "moved"; slug: string }
   | null;
 
@@ -205,7 +217,15 @@ export type EngineerAnswer =
 export async function engineerBySlug(slug: string): Promise<EngineerAnswer> {
   const e = await prisma.engineer.findUnique({
     where: { slug },
-    select: { ...ENGINEER_SELECT, enquiryPhone: true, showCallButton: true, qualificationConfirmations: true, ...GONE_FIELDS, tiers: LIVE_TIERS },
+    select: {
+      ...ENGINEER_SELECT,
+      enquiryPhone: true,
+      showCallButton: true,
+      qualificationConfirmations: true,
+      ...SIGNUP_FIELDS,
+      ...GONE_FIELDS,
+      tiers: LIVE_TIERS,
+    },
   });
   if (!e) {
     const moved = await currentSlugFor(slug);
@@ -226,6 +246,7 @@ export async function engineerBySlug(slug: string): Promise<EngineerAnswer> {
     ...facts!,
     kind: "engineer",
     listed,
+    takingSignups: takesSignups(e),
     // TradeSura's own rule for the Call button: a number entered and the
     // button not turned off.
     callPhone: listed && e.showCallButton && e.enquiryPhone ? e.enquiryPhone : null,
