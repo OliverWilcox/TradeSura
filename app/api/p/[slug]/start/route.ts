@@ -17,6 +17,7 @@ import { attachPlanToSession } from "@/lib/offer-session";
 import { neighbourReferrer } from "@/lib/neighbour-referral";
 import { markDetailsJoined } from "@/lib/details-request";
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { idempotent } from "@/lib/idempotency";
 
 const Body = z.object({
   tierId: z.string().min(1),
@@ -40,8 +41,13 @@ const Body = z.object({
 // Public plan page (C1) → embedded checkout. No pre-created plan and no
 // doorstep token: creates the Customer + Plan cold, then returns the Stripe
 // confirmation secret for the inline Payment Element (customer never leaves
-// the white-label page).
-export async function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
+// the white-label page). With an Idempotency-Key header (the homeowner
+// website sends one), a repeat gets the first answer instead of a second plan.
+export function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
+  return idempotent(req, "p.start", () => start(req, ctx));
+}
+
+async function start(req: Request, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

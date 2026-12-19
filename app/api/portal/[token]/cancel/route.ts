@@ -7,6 +7,7 @@ import { sendPushNotification } from "@/lib/push";
 import { pausePlan, switchPlanTier } from "@/lib/plan-billing";
 import { recordSave, requestCancel, undoCancellation, longDate } from "@/lib/cancel-plan";
 import { CANCEL_REASON_CODES, inEngineerArea, pounds, reasonLabel } from "@/lib/retention";
+import { idempotent } from "@/lib/idempotency";
 
 // Retention spec, section 2 — every action on the customer's three cancel
 // screens. "cancel" always goes straight through; nothing here can block or
@@ -35,7 +36,13 @@ const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("undo") }),
 ]);
 
-export async function POST(req: Request, ctx: { params: Promise<{ token: string }> }) {
+// With an Idempotency-Key header (the homeowner website sends one), a repeat
+// gets the first answer instead of running the change twice.
+export function POST(req: Request, ctx: { params: Promise<{ token: string }> }) {
+  return idempotent(req, "portal.cancel", () => change(req, ctx));
+}
+
+async function change(req: Request, ctx: { params: Promise<{ token: string }> }) {
   const { token } = await ctx.params;
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Something's missing. Try again." }, { status: 400 });

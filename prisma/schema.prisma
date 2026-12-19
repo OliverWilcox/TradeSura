@@ -1062,3 +1062,21 @@ model OutboundEmail {
 
   @@index([customerId, createdAt])
 }
+
+// A repeated POST answered with the first answer instead of being run twice:
+// the sign-up (/api/p/{slug}/start) and plan changes (/api/portal/{token}/cancel)
+// when the caller sends an Idempotency-Key (lib/idempotency.ts). Kept a day,
+// then the daily job deletes it.
+model IdempotencyKey {
+  id          String   @id @default(cuid())
+  scope       String // "p.start" | "portal.cancel"
+  key         String // the caller's key, e.g. a UUID
+  requestHash String // SHA-256 of the scope, path and body: the same key with another request is refused
+  status      Int // 0 while the first request is still running
+  body        Json?
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+
+  @@unique([scope, key])
+  @@index([expiresAt])
+}
