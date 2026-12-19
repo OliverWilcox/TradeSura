@@ -69,7 +69,7 @@ function sqlState(err: unknown, depth = 0): string | null {
 }
 
 /** Database refusals that are the request's fault or a slow query, answered as such rather than as a 500. */
-function fromDatabase(err: unknown): AdminApiError | null {
+export function fromDatabase(err: unknown): AdminApiError | null {
   const state = sqlState(err) ?? (/statement timeout/i.test(String((err as Error)?.message)) ? "57014" : null);
   // 57014: the query ran past ADMIN_QUERY_TIMEOUT_MS (lib/admin-api/db.ts) and Postgres stopped it.
   if (state === "57014") return new AdminApiError(503, "TIMEOUT", "That took too long to work out. Try a shorter date range, or try again in a moment.");

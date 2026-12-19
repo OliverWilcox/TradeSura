@@ -15,6 +15,7 @@ export const TEST_ENV = {
   DATABASE_URL: TEST_DATABASE_URL,
   SESSION_SECRET: "integration-session-secret-integration-session-secret",
   ADMIN_API_SECRET: "integration-admin-api-secret-integration-admin-api-secret",
+  WEB_API_SECRET: "integration-web-api-secret-integration-web-api-secret",
   TZ: "Europe/London",
   APP_URL: "http://localhost:3000",
   CARD_BLOB_READ_WRITE_TOKEN: "vercel_blob_rw_integration_cards",
