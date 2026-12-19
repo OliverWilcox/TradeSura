@@ -351,6 +351,9 @@ model PlanTier {
   clauseRates        Json?
   clauses            TierClause[]
   plans              Plan[]
+
+  // Each engineer's live plans, read for every profile and listing.
+  @@index([engineerId, status])
 }
 
 model TierClause {
@@ -433,6 +436,9 @@ model Plan {
   soldBy                  Engineer?       @relation("PlanSoldBy", fields: [soldById], references: [id])
   createdAt               DateTime        @default(now())
   updatedAt               DateTime        @updatedAt
+
+  // The website API counts each engineer's paying customers (lib/founding.ts rankingFacts).
+  @@index([engineerId, status])
 }
 
 // Signup phone codes (30 Sept build notes, step 1 item 15): a code works
