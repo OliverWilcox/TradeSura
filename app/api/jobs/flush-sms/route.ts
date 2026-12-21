@@ -16,6 +16,7 @@ import { openDueTownLeads } from "@/lib/town-leads";
 import { runFollowUpLadder } from "@/lib/follow-ups";
 import { sendTrustpilotInvites } from "@/lib/trustpilot";
 import { retryCardReads } from "@/lib/admin/verifications";
+import { deleteExpiredIdempotencyKeys } from "@/lib/idempotency";
 
 export const maxDuration = 300;
 
@@ -50,8 +51,10 @@ async function run() {
   const followUps = await runFollowUpLadder();
   const trustpilotInvites = await sendTrustpilotInvites();
   const cardReadsRetried = await retryCardReads();
+  // A day after a sign-up or plan change, its Idempotency-Key can't be replayed.
+  const idempotencyKeysDeleted = await deleteExpiredIdempotencyKeys();
   const sent = await flushSmsQueue();
-  return NextResponse.json({ sent, remindersQueued, priceReviewsApplied, pausesEnded, unpaidPlansEnded, moves, setupNudges, renewalNotices, founding, finishSetupChasers, verifiedEmails, townLeadsOpened, goalNudges, followUps, trustpilotInvites, cardReadsRetried });
+  return NextResponse.json({ sent, remindersQueued, priceReviewsApplied, pausesEnded, unpaidPlansEnded, moves, setupNudges, renewalNotices, founding, finishSetupChasers, verifiedEmails, townLeadsOpened, goalNudges, followUps, trustpilotInvites, cardReadsRetried, idempotencyKeysDeleted });
 }
 
 // Vercel Cron sends `Authorization: Bearer $CRON_SECRET`.
